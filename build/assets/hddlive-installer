@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+# hddlive-installer - graphical step-by-step installer for the HDDLive live system.
+# Pages: welcome -> install type -> disk / partitions -> user -> summary -> progress. Everything is done by the backend
+# "hddlive-install" (erase a disk, or format only one partition and keep Windows/other systems; GParted button to resize/create partitions).
+import json, os, re, shutil, subprocess, sys, threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+DEFAULT_LANG = "pt"          # pt | en  (set at build time)
+BACKEND = shutil.which("hddlive-install") or "/usr/local/bin/hddlive-install"
+GiB = 1024 ** 3
+ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+SPECIAL = {ESP, "e3c9e316-0b5c-4db8-817d-f92df00215ae", "de94bba4-06d1-4d40-a16a-bfd50179d6ac", "21686148-6449-6e6f-744e-656564454649"}
+WINFS = {"ntfs", "BitLocker", "exfat", "vfat", "refs", "ReFS"}
+ACCENT, DARK, LIGHT = "#b8662a", "#15181f", "#f4f1ec"
+
+TXT = {
+"pt": dict(
+  title="Instalar o HDDLive no disco", next="Avançar >", back="< Voltar", cancel="Cancelar", install="INSTALAR", close="Fechar", reboot="Reiniciar agora",
+  step="Passo %d de %d", welcome_h="Bem-vindo ao instalador do HDDLive", language="Idioma:", keyboard="Teclado:", tz="Fuso horário:",
+  welcome_t="Este assistente instala o HDDLive neste computador, de forma permanente.\n\nVocê poderá apagar um disco inteiro ou usar só uma partição, "
+            "mantendo o Windows ou outros sistemas funcionando (o menu de boot passa a listar todos).\n\nNada é alterado até a tela de resumo, onde você confirma.",
+  bootmode="Modo de boot: %s", uefi="UEFI", bios="Legacy/BIOS",
+  type_h="Como você quer instalar?", t_erase="Apagar o disco inteiro e instalar (automático)", t_erase_d="Todo o conteúdo do disco escolhido será perdido. Mais simples; use em disco vazio ou dedicado.",
+  t_part="Usar partições existentes — conviver com o Windows/outros sistemas", t_part_d="Só a partição que você escolher será formatada. As demais (Windows, dados) não são tocadas. Use o GParted para encolher o Windows e criar espaço.",
+  gparted="Abrir o GParted (particionar)", refresh="Atualizar lista",
+  disk_h="Escolha o disco que será APAGADO", disk_warn="ATENÇÃO: todo o conteúdo do disco selecionado será apagado.", no_disk="Nenhum disco de pelo menos 12 GB foi encontrado.",
+  parts_h="Escolha as partições", parts_help="Raiz = onde o HDDLive será instalado (será FORMATADA). A partição EFI do Windows é reaproveitada, sem formatar.",
+  root="Partição do HDDLive (formatar):", efi="Partição EFI (reaproveitada):", swap="Swap (opcional):", none="(nenhuma)", osp="Listar o Windows/outros sistemas no menu de boot",
+  no_root="Não há partição livre com 8 GB ou mais. Use o GParted: encolha a partição do Windows e crie uma nova (ext4 ou não formatada).", no_efi="Nenhuma partição EFI encontrada (modo UEFI). Crie uma de ~300 MB FAT32 com a flag 'esp' no GParted.",
+  c_disk="Disco", c_part="Partição", c_size="Tamanho", c_fs="Sistema", c_label="Rótulo", c_role="Uso",
+  r_efi="EFI (boot)", r_msr="Reservada Microsoft", r_rec="Recuperação Windows", r_bb="bios_grub", r_win="Windows / dados (NTFS)", r_swap="Swap", r_live="PENDRIVE DO HDDLIVE", r_free="Livre p/ instalar", r_lin="Linux",
+  user_h="Seu usuário", username="Nome de usuário (minúsculas):", hostname="Nome do computador:", pw1="Senha:", pw2="Repita a senha:", showpw="Mostrar a senha",
+  e_user="Nome de usuário inválido (use minúsculas, números, - ou _).", e_host="Nome do computador inválido.", e_pw="As senhas estão vazias ou são diferentes.",
+  sum_h="Resumo — confira antes de instalar", s_erase="O disco %s (%s) será APAGADO POR COMPLETO e receberá o HDDLive.", s_root="A partição %s (%s) será FORMATADA e receberá o HDDLive.",
+  s_efi="Partição EFI %s será reaproveitada (não é formatada; só é adicionada a pasta EFI/HDDLive).", s_swap="Swap: %s", s_keep="Todas as outras partições NÃO serão alteradas.",
+  s_osp="O menu de boot listará o Windows e outros sistemas encontrados.", s_user="Usuário: %s    Computador: %s    Teclado: %s    Fuso: %s",
+  s_ok="Entendo que os dados do destino serão perdidos e quero continuar.", prog_h="Instalando…", prog_wait="Não desligue o computador nem remova o pendrive.",
+  st_partition="Preparando as partições…", st_copy="Copiando o sistema…", st_configure="Configurando o sistema…", st_bootloader="Instalando o gerenciador de boot (GRUB)…", st_finish="Finalizando…", st_done="Concluído.",
+  done_h="Instalação concluída", done_t="O HDDLive foi instalado.\nRetire o pendrive, reinicie e escolha o HDDLive (ou o Windows) no menu de boot.", fail_h="A instalação falhou",
+  fail_t="Veja o registro abaixo. Nada de errado foi feito fora do destino escolhido.", plan_err="Não é possível instalar assim:\n\n%s", log="Registro", quit_q="Cancelar a instalação?",
+  need_root="O instalador precisa de privilégios de administrador.",
+),
+"en": dict(
+  title="Install HDDLive to disk", next="Next >", back="< Back", cancel="Cancel", install="INSTALL", close="Close", reboot="Reboot now",
+  step="Step %d of %d", welcome_h="Welcome to the HDDLive installer", language="Language:", keyboard="Keyboard:", tz="Time zone:",
+  welcome_t="This wizard installs HDDLive on this computer permanently.\n\nYou can erase a whole disk or use just one partition, "
+            "keeping Windows or other systems working (the boot menu will list them all).\n\nNothing is changed until the summary page, where you confirm.",
+  bootmode="Boot mode: %s", uefi="UEFI", bios="Legacy/BIOS",
+  type_h="How do you want to install?", t_erase="Erase the entire disk and install (automatic)", t_erase_d="Everything on the chosen disk is lost. Simplest; use an empty or dedicated disk.",
+  t_part="Use existing partitions — coexist with Windows/other systems", t_part_d="Only the partition you choose is formatted. The others (Windows, data) are not touched. Use GParted to shrink Windows and make room.",
+  gparted="Open GParted (partitioning)", refresh="Refresh list",
+  disk_h="Choose the disk that will be ERASED", disk_warn="WARNING: everything on the selected disk will be erased.", no_disk="No disk of at least 12 GB was found.",
+  parts_h="Choose the partitions", parts_help="Root = where HDDLive is installed (it will be FORMATTED). Windows' EFI partition is reused without formatting.",
+  root="HDDLive partition (formatted):", efi="EFI partition (reused):", swap="Swap (optional):", none="(none)", osp="List Windows/other systems in the boot menu",
+  no_root="No free partition of 8 GB or more. Use GParted: shrink the Windows partition and create a new one (ext4 or unformatted).", no_efi="No EFI partition found (UEFI mode). Create a ~300 MB FAT32 partition with the 'esp' flag in GParted.",
+  c_disk="Disk", c_part="Partition", c_size="Size", c_fs="Filesystem", c_label="Label", c_role="Use",
+  r_efi="EFI (boot)", r_msr="Microsoft reserved", r_rec="Windows recovery", r_bb="bios_grub", r_win="Windows / data (NTFS)", r_swap="Swap", r_live="HDDLIVE USB STICK", r_free="Free to install", r_lin="Linux",
+  user_h="Your account", username="User name (lowercase):", hostname="Computer name:", pw1="Password:", pw2="Repeat the password:", showpw="Show password",
+  e_user="Invalid user name (lowercase letters, digits, - or _).", e_host="Invalid computer name.", e_pw="Passwords are empty or do not match.",
+  sum_h="Summary — check before installing", s_erase="Disk %s (%s) will be COMPLETELY ERASED and receive HDDLive.", s_root="Partition %s (%s) will be FORMATTED and receive HDDLive.",
+  s_efi="EFI partition %s is reused (not formatted; only the EFI/HDDLive folder is added).", s_swap="Swap: %s", s_keep="All other partitions will NOT be changed.",
+  s_osp="The boot menu will list Windows and other systems found.", s_user="User: %s    Computer: %s    Keyboard: %s    Time zone: %s",
+  s_ok="I understand the target's data will be lost and I want to continue.", prog_h="Installing…", prog_wait="Do not turn off the computer or remove the USB stick.",
+  st_partition="Preparing partitions…", st_copy="Copying the system…", st_configure="Configuring the system…", st_bootloader="Installing the boot loader (GRUB)…", st_finish="Finishing…", st_done="Done.",
+  done_h="Installation complete", done_t="HDDLive is installed.\nRemove the USB stick, reboot and pick HDDLive (or Windows) in the boot menu.", fail_h="Installation failed",
+  fail_t="See the log below. Nothing outside the chosen target was changed.", plan_err="Cannot install like this:\n\n%s", log="Log", quit_q="Cancel the installation?",
+  need_root="The installer needs administrator privileges.",
+),
+}
+KEYBOARDS = [("Português (Brasil) ABNT2", "br", "abnt2"), ("English (US)", "us", "pc105"), ("Português (Portugal)", "pt", "pc105"),
+             ("Español", "es", "pc105"), ("Français", "fr", "pc105"), ("Deutsch", "de", "pc105"), ("Italiano", "it", "pc105")]
+LOCALES = {"pt": "pt_BR.UTF-8", "en": "en_US.UTF-8"}
+
+
+def human(n):
+    n = float(n)
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return ("%.0f %s" if n >= 100 or u in ("B", "KB", "MB") else "%.1f %s") % (n, u)
+        n /= 1000.0
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def live_source():
+    for c in ("/cdrom/casper/filesystem.squashfs", "/run/live/medium/casper/filesystem.squashfs", "/lib/live/mount/medium/casper/filesystem.squashfs"):
+        if os.path.exists(c):
+            r = run(["findmnt", "-no", "SOURCE", "-T", c]).stdout.strip()
+            return r if r.startswith("/dev/") else ""
+    return ""
+
+
+def scan():
+    """-> (disks, parts). disks: dict(dev, size, model, ptt, parts) ; parts: dict(dev, disk, size, fs, label, ptype, ptname, mounted, live, role)"""
+    r = run(["lsblk", "-J", "-b", "-p", "-o", "NAME,SIZE,TYPE,FSTYPE,LABEL,PARTTYPE,PARTTYPENAME,MOUNTPOINTS,MODEL,PTTYPE"])
+    fake = os.environ.get("HDDLIVE_FAKE_LSBLK")      # test hook: a saved "lsblk -J" output
+    try:
+        tree = json.loads(open(fake, encoding="utf-8").read() if fake else r.stdout).get("blockdevices", [])
+    except Exception:
+        tree = []
+    live = live_source()
+    disks, parts = [], []
+
+    def mounted(n):
+        mp = n.get("mountpoints") or ([n.get("mountpoint")] if n.get("mountpoint") else [])
+        return any(m for m in mp if m) or any(mounted(c) for c in n.get("children") or [])
+
+    for d in tree:
+        if d.get("type") != "disk" or re.match(r"^/dev/(fd|loop|sr|zram|ram)", d["name"]):
+            continue
+        disk = dict(dev=d["name"], size=int(d.get("size") or 0), model=(d.get("model") or "").strip(), ptt=d.get("pttype") or "", parts=[], mounted=mounted(d))
+        for c in d.get("children") or []:
+            if c.get("type") != "part":
+                continue
+            pt = (c.get("parttype") or "").lower()
+            fs = c.get("fstype") or ""
+            p = dict(dev=c["name"], disk=d["name"], size=int(c.get("size") or 0), fs=fs, label=c.get("label") or "", ptype=pt,
+                     mounted=mounted(c), live=(c["name"] == live), diskmodel=disk["model"])
+            p["role"] = role_of(p)
+            disk["parts"].append(p); parts.append(p)
+        disk["live"] = any(p["live"] for p in disk["parts"])
+        disks.append(disk)
+    return disks, parts
+
+
+def role_of(p):
+    t = TXT[LANG[0]]
+    if p["live"]: return t["r_live"]
+    pt, fs = p["ptype"], p["fs"]
+    if pt == ESP: return t["r_efi"]
+    if pt == "e3c9e316-0b5c-4db8-817d-f92df00215ae": return t["r_msr"]
+    if pt == "de94bba4-06d1-4d40-a16a-bfd50179d6ac": return t["r_rec"]
+    if pt == "21686148-6449-6e6f-744e-656564454649": return t["r_bb"]
+    if fs == "swap": return t["r_swap"]
+    if fs in WINFS: return t["r_win"]
+    if fs in ("ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs"): return t["r_lin"]
+    return t["r_free"] if not fs else fs
+
+
+def root_candidates(parts):
+    return [p for p in parts if p["size"] >= 8 * GiB and not p["live"] and not p["mounted"] and p["ptype"] not in SPECIAL and p["fs"] not in WINFS and p["fs"] != "swap"]
+
+
+def esp_list(parts):
+    return [p for p in parts if p["ptype"] == ESP and not p["mounted"]]
+
+
+LANG = [DEFAULT_LANG]
+
+
+def T(k):
+    return TXT[LANG[0]][k]
+
+
+class Wizard(tk.Tk):
+    def __init__(self, start=None, preset=None):
+        super().__init__()
+        self.title("HDDLive")
+        self.configure(bg=LIGHT)
+        w, h = 860, 600
+        self.geometry("%dx%d+%d+%d" % (w, h, max(0, (self.winfo_screenwidth() - w) // 2), max(0, (self.winfo_screenheight() - h) // 3)))
+        self.minsize(760, 520)
+        st = ttk.Style(self)
+        try: st.theme_use("clam")
+        except Exception: pass
+        st.configure("TFrame", background=LIGHT); st.configure("TLabel", background=LIGHT, font=("Noto Sans", 10))
+        st.configure("H.TLabel", font=("Noto Sans", 15, "bold"), foreground=ACCENT)
+        st.configure("Warn.TLabel", foreground="#b00020", font=("Noto Sans", 10, "bold"))
+        st.configure("Small.TLabel", foreground="#555555", font=("Noto Sans", 9))
+        st.configure("TRadiobutton", background=LIGHT, font=("Noto Sans", 11, "bold")); st.configure("TCheckbutton", background=LIGHT, font=("Noto Sans", 10))
+        st.configure("Treeview", rowheight=24, font=("Noto Sans", 9)); st.configure("Treeview.Heading", font=("Noto Sans", 9, "bold"))
+        st.configure("Go.TButton", font=("Noto Sans", 10, "bold"), foreground="#ffffff", background=ACCENT)
+        st.map("Go.TButton", background=[("active", "#d77d3a"), ("disabled", "#cfcfcf")])
+        self.efi_mode = os.path.isdir("/sys/firmware/efi")
+        self.v = dict(lang=tk.StringVar(value=LANG[0]), kbd=tk.StringVar(), tz=tk.StringVar(), type=tk.StringVar(value="part"),
+                      disk=tk.StringVar(), root=tk.StringVar(), efi=tk.StringVar(), swap=tk.StringVar(), osp=tk.BooleanVar(value=True),
+                      user=tk.StringVar(), host=tk.StringVar(value="hddlive"), pw1=tk.StringVar(), pw2=tk.StringVar(), showpw=tk.BooleanVar(value=False), ok=tk.BooleanVar(value=False))
+        self.set_lang_defaults()
+        self.disks, self.parts = scan()
+        self.gp = None
+        self.running = False
+        self.proc = None
+        hdr = tk.Frame(self, bg=DARK, height=58); hdr.pack(fill="x")
+        tk.Label(hdr, text="HDDLive", bg=DARK, fg="#ffffff", font=("Noto Sans", 18, "bold")).pack(side="left", padx=18, pady=8)
+        self.hdr_title = tk.Label(hdr, text="", bg=DARK, fg="#cfc6bb", font=("Noto Sans", 11)); self.hdr_title.pack(side="left", padx=4)
+        self.hdr_step = tk.Label(hdr, text="", bg=DARK, fg="#cfc6bb", font=("Noto Sans", 10)); self.hdr_step.pack(side="right", padx=18)
+        self.body = ttk.Frame(self, padding=(22, 16)); self.body.pack(fill="both", expand=True)
+        bar = tk.Frame(self, bg="#e4dfd8"); bar.pack(fill="x", side="bottom")
+        self.b_cancel = ttk.Button(bar, text="", command=self.on_cancel); self.b_cancel.pack(side="left", padx=14, pady=10)
+        self.b_next = ttk.Button(bar, text="", command=self.go_next, style="Go.TButton"); self.b_next.pack(side="right", padx=14, pady=10)
+        self.b_back = ttk.Button(bar, text="", command=self.go_back); self.b_back.pack(side="right", padx=0, pady=10)
+        self.protocol("WM_DELETE_WINDOW", self.on_cancel)
+        self.page = None
+        if preset: self.apply_preset(preset)
+        self.show(start or "welcome")
+
+    # ---------- state helpers
+    def set_lang_defaults(self):
+        loc = LANG[0]
+        self.v["kbd"].set(KEYBOARDS[0][0] if loc == "pt" else KEYBOARDS[1][0])
+        self.v["tz"].set("America/Sao_Paulo" if loc == "pt" else "UTC")
+
+    def apply_preset(self, p):
+        for k, val in p.items():
+            if k in self.v: self.v[k].set(val)
+        if "lang" in p: LANG[0] = p["lang"]
+
+    def kbd(self):
+        for lab, lay, mod in KEYBOARDS:
+            if lab == self.v["kbd"].get(): return lay, mod
+        return "us", "pc105"
+
+    def timezones(self):
+        zs = []
+        try:
+            for ln in open("/usr/share/zoneinfo/zone1970.tab", encoding="utf-8"):
+                if not ln.startswith("#"): zs.append(ln.split("\t")[2])
+        except Exception: pass
+        return sorted(set(zs + ["UTC", "America/Sao_Paulo"]))
+
+    def eligible_disks(self):
+        return [d for d in self.disks if d["size"] >= 12 * GiB and not d["live"]]
+
+    def pick_dev(self, label):
+        m = re.match(r"^(/dev/\S+)", label or "")
+        return m.group(1) if m else ""
+
+    def plan_args(self, with_user=False):
+        if self.v["type"].get() == "erase":
+            a = [self.pick_dev(self.v["disk"].get())]
+        else:
+            a = ["--root", self.pick_dev(self.v["root"].get())]
+            if self.efi_mode and self.pick_dev(self.v["efi"].get()): a += ["--efi", self.pick_dev(self.v["efi"].get())]
+            if self.pick_dev(self.v["swap"].get()): a += ["--swap", self.pick_dev(self.v["swap"].get())]
+            a += ["--os-prober", "on" if self.v["osp"].get() else "off"]
+        if with_user:
+            lay, mod = self.kbd()
+            a += ["--user", self.v["user"].get(), "--hostname", self.v["host"].get(), "--locale", LOCALES.get(LANG[0], "en_US.UTF-8"),
+                  "--kbd", lay, "--kbd-model", mod, "--tz", self.v["tz"].get()]
+        return a
+
+    # ---------- navigation
+    def order(self):
+        return ["welcome", "type", "disk" if self.v["type"].get() == "erase" else "parts", "user", "summary", "progress"]
+
+    def show(self, page):
+        self.page = page
+        for w in self.body.winfo_children(): w.destroy()
+        self.b_cancel.config(text=T("cancel")); self.b_back.config(text=T("back")); self.b_next.config(text=T("next"), state="normal")
+        self.b_back.state(["!disabled"]); self.b_cancel.state(["!disabled"])
+        o = self.order()
+        self.hdr_title.config(text=T("title"))
+        self.hdr_step.config(text=T("step") % (o.index(page) + 1 if page in o else len(o), len(o)))
+        getattr(self, "page_" + page)()
+
+    def go_next(self):
+        o = self.order(); i = o.index(self.page)
+        chk = getattr(self, "check_" + self.page, None)
+        if chk and not chk(): return
+        self.show(o[i + 1])
+
+    def go_back(self):
+        o = self.order(); i = o.index(self.page)
+        if i > 0: self.show(o[i - 1])
+
+    def on_cancel(self):
+        if self.running:
+            if not messagebox.askyesno("HDDLive", T("quit_q")): return
+            try: self.proc.terminate()
+            except Exception: pass
+        self.destroy()
+
+    def head(self, text):
+        ttk.Label(self.body, text=text, style="H.TLabel").pack(anchor="w", pady=(0, 10))
+
+    # ---------- pages
+    def page_welcome(self):
+        self.b_back.state(["disabled"])
+        self.head(T("welcome_h"))
+        ttk.Label(self.body, text=T("welcome_t"), wraplength=780, justify="left").pack(anchor="w", pady=(0, 14))
+        f = ttk.Frame(self.body); f.pack(anchor="w", pady=4)
+        ttk.Label(f, text=T("language")).grid(row=0, column=0, sticky="w", padx=(0, 10), pady=5)
+        lf = ttk.Frame(f); lf.grid(row=0, column=1, sticky="w")
+        for code, name in (("pt", "Português"), ("en", "English")):
+            ttk.Radiobutton(lf, text=name, value=code, variable=self.v["lang"], command=self.change_lang).pack(side="left", padx=8)
+        ttk.Label(f, text=T("keyboard")).grid(row=1, column=0, sticky="w", padx=(0, 10), pady=5)
+        ttk.Combobox(f, textvariable=self.v["kbd"], values=[k[0] for k in KEYBOARDS], state="readonly", width=34).grid(row=1, column=1, sticky="w")
+        ttk.Label(f, text=T("tz")).grid(row=2, column=0, sticky="w", padx=(0, 10), pady=5)
+        ttk.Combobox(f, textvariable=self.v["tz"], values=self.timezones(), width=34).grid(row=2, column=1, sticky="w")
+        ttk.Label(self.body, text=T("bootmode") % (T("uefi") if self.efi_mode else T("bios")), style="Small.TLabel").pack(anchor="w", pady=(16, 0))
+
+    def change_lang(self):
+        LANG[0] = self.v["lang"].get(); self.set_lang_defaults(); self.disks, self.parts = scan(); self.show("welcome")
+
+    def page_type(self):
+        self.head(T("type_h"))
+        for val, k in (("part", "t_part"), ("erase", "t_erase")):
+            ttk.Radiobutton(self.body, text=T(k), value=val, variable=self.v["type"]).pack(anchor="w", pady=(8, 0))
+            ttk.Label(self.body, text=T(k + "_d"), wraplength=760, style="Small.TLabel").pack(anchor="w", padx=26)
+        ttk.Button(self.body, text=T("gparted"), command=self.open_gparted).pack(anchor="w", pady=(22, 0))
+
+    def open_gparted(self):
+        if not shutil.which("gparted"): return
+        if self.gp and self.gp.poll() is None: return
+        self.gp = subprocess.Popen(["gparted"])
+        self.after(1500, self.wait_gparted)
+
+    def rescan(self, page):
+        self.disks, self.parts = scan(); self.show(page)
+
+    def wait_gparted(self):
+        if self.gp and self.gp.poll() is None:
+            self.after(1500, self.wait_gparted)
+        else:
+            self.disks, self.parts = scan()
+            if self.page in ("parts", "disk"): self.show(self.page)
+
+    def page_disk(self):
+        self.head(T("disk_h"))
+        ds = self.eligible_disks()
+        ttk.Label(self.body, text=T("disk_warn"), style="Warn.TLabel").pack(anchor="w", pady=(0, 6))
+        if not ds:
+            ttk.Label(self.body, text=T("no_disk"), style="Warn.TLabel").pack(anchor="w"); self.b_next.config(state="disabled"); return
+        tv = ttk.Treeview(self.body, columns=("dev", "size", "model", "info"), show="headings", height=7, selectmode="browse")
+        for c, t, w in (("dev", T("c_disk"), 120), ("size", T("c_size"), 90), ("model", "Modelo/Model", 230), ("info", T("c_role"), 330)): tv.heading(c, text=t); tv.column(c, width=w, anchor="w")
+        for d in ds:
+            info = ", ".join(sorted({p["role"] for p in d["parts"]})) or "-"
+            tv.insert("", "end", iid=d["dev"], values=(d["dev"], human(d["size"]), d["model"], info))
+        tv.pack(fill="x")
+        cur = self.pick_dev(self.v["disk"].get()) or (ds[0]["dev"] if len(ds) == 1 else "")
+        if cur: tv.selection_set(cur)
+        def sel(_=None):
+            s = tv.selection()
+            if s: d = next(x for x in ds if x["dev"] == s[0]); self.v["disk"].set("%s — %s %s" % (d["dev"], human(d["size"]), d["model"]))
+        tv.bind("<<TreeviewSelect>>", sel); sel()
+        ttk.Button(self.body, text=T("refresh"), command=lambda: self.rescan("disk")).pack(anchor="w", pady=10)
+
+    def check_disk(self):
+        if not self.pick_dev(self.v["disk"].get()): return False
+        return self.plan_ok()
+
+    def part_label(self, p):
+        return "%s — %s — %s%s  [%s]" % (p["dev"], human(p["size"]), p["fs"] or "-", (" (%s)" % p["label"]) if p["label"] else "", p["diskmodel"] or p["disk"])
+
+    def page_parts(self):
+        self.head(T("parts_h"))
+        ttk.Label(self.body, text=T("parts_help"), wraplength=780, style="Small.TLabel").pack(anchor="w", pady=(0, 6))
+        cols = (("dev", T("c_part"), 130), ("size", T("c_size"), 80), ("fs", T("c_fs"), 80), ("label", T("c_label"), 130), ("role", T("c_role"), 230), ("disk", T("c_disk"), 150))
+        tv = ttk.Treeview(self.body, columns=[c[0] for c in cols], show="headings", height=7)
+        for c, t, w in cols: tv.heading(c, text=t); tv.column(c, width=w, anchor="w")
+        for p in self.parts:
+            tv.insert("", "end", values=(p["dev"], human(p["size"]), p["fs"] or "-", p["label"], p["role"], p["diskmodel"] or p["disk"]))
+        tv.pack(fill="x")
+        rc = root_candidates(self.parts); ec = esp_list(self.parts)
+        sc = [p for p in self.parts if p["fs"] == "swap" and not p["mounted"]]
+        f = ttk.Frame(self.body); f.pack(anchor="w", fill="x", pady=10)
+        ttk.Label(f, text=T("root")).grid(row=0, column=0, sticky="w", pady=4)
+        cb = ttk.Combobox(f, textvariable=self.v["root"], values=[self.part_label(p) for p in rc], state="readonly", width=70); cb.grid(row=0, column=1, sticky="w", padx=8)
+        if rc and self.pick_dev(self.v["root"].get()) not in [p["dev"] for p in rc]: self.v["root"].set(self.part_label(rc[0]) if len(rc) == 1 else "")
+        if self.efi_mode:
+            ttk.Label(f, text=T("efi")).grid(row=1, column=0, sticky="w", pady=4)
+            ce = ttk.Combobox(f, textvariable=self.v["efi"], values=[self.part_label(p) for p in ec], state="readonly", width=70); ce.grid(row=1, column=1, sticky="w", padx=8)
+            if ec and not self.pick_dev(self.v["efi"].get()):
+                rd = self.pick_dev(self.v["root"].get()); same = [p for p in ec if rd and p["disk"] == next((q["disk"] for q in self.parts if q["dev"] == rd), "")]
+                pref = same[0] if len(same) == 1 else (ec[0] if len(ec) == 1 else None)
+                if pref: self.v["efi"].set(self.part_label(pref))
+        ttk.Label(f, text=T("swap")).grid(row=2, column=0, sticky="w", pady=4)
+        ttk.Combobox(f, textvariable=self.v["swap"], values=[T("none")] + [self.part_label(p) for p in sc], state="readonly", width=70).grid(row=2, column=1, sticky="w", padx=8)
+        if not self.v["swap"].get(): self.v["swap"].set(T("none"))
+        ttk.Checkbutton(self.body, text=T("osp"), variable=self.v["osp"]).pack(anchor="w", pady=(4, 0))
+        if not rc: ttk.Label(self.body, text=T("no_root"), style="Warn.TLabel", wraplength=780).pack(anchor="w", pady=6); self.b_next.config(state="disabled")
+        elif self.efi_mode and not ec: ttk.Label(self.body, text=T("no_efi"), style="Warn.TLabel", wraplength=780).pack(anchor="w", pady=6); self.b_next.config(state="disabled")
+        bf = ttk.Frame(self.body); bf.pack(anchor="w", pady=4)
+        ttk.Button(bf, text=T("gparted"), command=self.open_gparted).pack(side="left")
+        ttk.Button(bf, text=T("refresh"), command=lambda: self.rescan("parts")).pack(side="left", padx=10)
+
+    def check_parts(self):
+        if not self.pick_dev(self.v["root"].get()): return False
+        return self.plan_ok()
+
+    def plan_ok(self):
+        r = run([BACKEND] + self.plan_args() + ["--plan"])
+        if r.returncode != 0:
+            msg = "\n".join(l[6:] if l.startswith("ERROR:") else l for l in (r.stderr + r.stdout).splitlines() if "ERROR" in l) or (r.stderr + r.stdout)[-400:]
+            messagebox.showerror("HDDLive", T("plan_err") % msg.strip()); return False
+        return True
+
+    def page_user(self):
+        self.head(T("user_h"))
+        f = ttk.Frame(self.body); f.pack(anchor="w")
+        rows = (("username", "user", False), ("hostname", "host", False), ("pw1", "pw1", True), ("pw2", "pw2", True))
+        self.pw_entries = []
+        for i, (lk, vk, secret) in enumerate(rows):
+            ttk.Label(f, text=T(lk)).grid(row=i, column=0, sticky="w", pady=6, padx=(0, 12))
+            e = ttk.Entry(f, textvariable=self.v[vk], width=34, show="•" if secret else ""); e.grid(row=i, column=1, sticky="w")
+            if secret: self.pw_entries.append(e)
+        def tgl(): [e.config(show="" if self.v["showpw"].get() else "•") for e in self.pw_entries]
+        ttk.Checkbutton(self.body, text=T("showpw"), variable=self.v["showpw"], command=tgl).pack(anchor="w", pady=8)
+
+    def check_user(self):
+        if not re.match(r"^[a-z_][a-z0-9_-]{0,30}$", self.v["user"].get()): messagebox.showerror("HDDLive", T("e_user")); return False
+        if not re.match(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$", self.v["host"].get()): messagebox.showerror("HDDLive", T("e_host")); return False
+        if not self.v["pw1"].get() or self.v["pw1"].get() != self.v["pw2"].get(): messagebox.showerror("HDDLive", T("e_pw")); return False
+        return True
+
+    def page_summary(self):
+        self.head(T("sum_h"))
+        L = []
+        if self.v["type"].get() == "erase":
+            d = next((x for x in self.disks if x["dev"] == self.pick_dev(self.v["disk"].get())), None)
+            L.append(T("s_erase") % (d["dev"], "%s %s" % (human(d["size"]), d["model"])))
+        else:
+            p = next((x for x in self.parts if x["dev"] == self.pick_dev(self.v["root"].get())), None)
+            L.append(T("s_root") % (p["dev"], "%s, %s" % (human(p["size"]), p["fs"] or "-")))
+            if self.efi_mode and self.pick_dev(self.v["efi"].get()): L.append(T("s_efi") % self.pick_dev(self.v["efi"].get()))
+            if self.pick_dev(self.v["swap"].get()): L.append(T("s_swap") % self.pick_dev(self.v["swap"].get()))
+            L.append(T("s_keep"))
+            if self.v["osp"].get(): L.append(T("s_osp"))
+        L.append(T("s_user") % (self.v["user"].get(), self.v["host"].get(), self.v["kbd"].get(), self.v["tz"].get()))
+        for i, l in enumerate(L):
+            ttk.Label(self.body, text="• " + l, wraplength=780, style="Warn.TLabel" if i == 0 else "TLabel", justify="left").pack(anchor="w", pady=4)
+        self.v["ok"].set(False)
+        ttk.Checkbutton(self.body, text=T("s_ok"), variable=self.v["ok"], command=lambda: self.b_next.config(state="normal" if self.v["ok"].get() else "disabled")).pack(anchor="w", pady=(18, 0))
+        self.b_next.config(text=T("install"), state="disabled")
+
+    def page_progress(self):
+        self.running = True
+        self.b_back.state(["disabled"]); self.b_next.config(state="disabled"); self.hdr_step.config(text="")
+        self.head(T("prog_h"))
+        ttk.Label(self.body, text=T("prog_wait"), style="Small.TLabel").pack(anchor="w")
+        self.status = ttk.Label(self.body, text=T("st_partition"), font=("Noto Sans", 11, "bold")); self.status.pack(anchor="w", pady=(10, 4))
+        self.bar = ttk.Progressbar(self.body, maximum=100, length=780); self.bar.pack(anchor="w", fill="x")
+        ttk.Label(self.body, text=T("log"), style="Small.TLabel").pack(anchor="w", pady=(12, 2))
+        fr = ttk.Frame(self.body); fr.pack(fill="both", expand=True)
+        self.log = tk.Text(fr, height=12, bg="#101319", fg="#cfd6e4", font=("DejaVu Sans Mono", 9), wrap="word"); sb = ttk.Scrollbar(fr, command=self.log.yview)
+        self.log.config(yscrollcommand=sb.set); self.log.pack(side="left", fill="both", expand=True); sb.pack(side="right", fill="y")
+        threading.Thread(target=self.worker, daemon=True).start()
+
+    def worker(self):
+        args = [BACKEND] + self.plan_args(with_user=True) + ["--progress", "--yes", "--password-stdin"]
+        try:
+            self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            self.proc.stdin.write(self.v["pw1"].get() + "\n"); self.proc.stdin.close()
+            for line in self.proc.stdout:
+                self.after(0, self.on_line, line.rstrip("\n"))
+            rc = self.proc.wait()
+        except Exception as e:
+            rc = 1; self.after(0, self.on_line, "ERROR: %s" % e)
+        self.after(0, self.finished, rc)
+
+    def on_line(self, line):
+        m = re.match(r"^##PROGRESS (\d+) (\S+)", line)
+        if m:
+            self.bar["value"] = int(m.group(1)); k = "st_" + m.group(2)
+            if k in TXT[LANG[0]]: self.status.config(text=T(k))
+            return
+        self.log.insert("end", line + "\n"); self.log.see("end")
+
+    def finished(self, rc):
+        self.running = False
+        for w in self.body.winfo_children():
+            if isinstance(w, ttk.Label) and w.cget("text") == T("prog_wait"): w.config(text="")
+        if rc == 0:
+            self.bar["value"] = 100; self.status.config(text=T("done_h"), foreground="#1b7a2f")
+            ttk.Label(self.body, text=T("done_t"), font=("Noto Sans", 10, "bold")).pack(anchor="w", pady=6, before=self.status)
+            self.b_next.config(text=T("reboot"), state="normal", command=lambda: (subprocess.Popen(["systemctl", "reboot"]), self.destroy()))
+            self.b_cancel.config(text=T("close"))
+        else:
+            self.status.config(text=T("fail_h"), foreground="#b00020")
+            self.b_cancel.config(text=T("close"))
+        self.status.update_idletasks()
+
+
+def main():
+    args = sys.argv[1:]
+    if "--check" in args:
+        d, p = scan(); print("disks=%d partitions=%d candidates=%d esp=%d backend=%s efi=%s" % (len(d), len(p), len(root_candidates(p)), len(esp_list(p)), os.path.exists(BACKEND), os.path.isdir("/sys/firmware/efi"))); return 0
+    if os.geteuid() != 0:
+        os.execvp("sudo", ["sudo", "-E", sys.executable] + sys.argv)
+    for i, a in enumerate(args):
+        if a == "--lang" and i + 1 < len(args): LANG[0] = args[i + 1]
+    start, preset = None, None
+    if "--page" in args: start = args[args.index("--page") + 1]
+    if "--preset" in args: preset = json.load(open(args[args.index("--preset") + 1], encoding="utf-8"))
+    w = Wizard(start, preset)
+    if "--auto" in args:               # test hook: jump straight to the install with the preset values
+        w.after(1500, lambda: w.show("progress"))
+    w.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -43,7 +43,7 @@ mk . 08-Terminal          "Terminal"                 "Terminal"                 
 mk . 90-SelfTest "HDDLive Self-Test" "Checks the tools, the driver and opens every GUI"   "bash -c 'hddlive-selftest; echo; read -p \"Press ENTER to close\"'" utilities-system-monitor true
 mk . 91-DisableScreensaver "Disable Screensaver" "Turns off screen protection and DPMS" "bash -c 'xset -dpms; xset s off; pkill xscreensaver 2>/dev/null; xfce4-screensaver-command --exit 2>/dev/null; echo Screensaver OFF - re-enable: xset +dpms; xset s on; exec bash'" preferences-desktop-screensaver true
 guide . 92-Command-Guide "Guide: ALL terminal commands" 6-cli-tools.txt
-mk . 93-Install-to-disk "Install HDDLive to disk" "Copies this system to a disk (BIOS+UEFI). ERASES the chosen disk" "bash -c 'sudo hddlive-install; echo; read -p \"Press ENTER to close\"'" system-software-install true
+mk . 93-Install-to-disk "Install HDDLive to disk" "Graphical wizard: erase a disk or use just one partition (coexists with Windows)" "hddlive-installer" system-software-install false
 
 # ================= 1 Diagnose =================
 P=1-Diagnose

@@ -1,0 +1,361 @@
+#!/bin/bash
+# hddlive-install v2 - copy the running HDDLive live system to a disk so it becomes permanent (BIOS/Legacy + UEFI).
+#   * ERASE mode:      the whole disk is wiped and re-partitioned (GPT: bios_grub + EFI + ext4).
+#   * PARTITION mode:  only the root partition you choose is formatted; the EFI partition is reused (never formatted),
+#                      every other partition (Windows, data...) is left untouched and GRUB lists the other systems (os-prober).
+# Run it from the live session as root:  sudo hddlive-install   (text wizard)   or   sudo hddlive-installer   (graphical wizard)
+set -uo pipefail
+HDDLIVE_INSTALL_VERSION=2
+
+usage() {
+  cat <<'USAGE'
+Usage: sudo hddlive-install                          (interactive text wizard)
+       sudo hddlive-install DISK [options]           ERASE mode: wipe DISK completely
+       sudo hddlive-install --root PART [options]    PARTITION mode: format only PART, keep the other partitions
+
+Options
+  --root PART          partition that becomes "/" (it is FORMATTED as ext4); selects PARTITION mode
+  --efi PART           existing EFI System Partition to reuse (UEFI boot; never formatted). Auto-detected if there is only one
+  --swap PART          existing swap (or empty) partition to use as swap (mkswap)
+  --grub-disk DISK     disk that receives the BIOS/Legacy GRUB (default: the disk of --root)
+  --os-prober on|off   list the other systems (Windows...) in the GRUB menu (default: on in PARTITION mode, off in ERASE mode)
+  --allow-overwrite-fs allow --root on a partition that holds NTFS/BitLocker/exFAT/FAT (normally refused: it may be Windows)
+  --user NAME          user account to create          --hostname NAME  machine name (default hddlive)
+  --password-stdin     read the password from the first line of stdin (no prompt)
+  --locale LOC         e.g. pt_BR.UTF-8        --kbd LAYOUT  e.g. br      --kbd-model MODEL  e.g. abnt2      --tz ZONE  e.g. America/Sao_Paulo
+  --squashfs PATH      casper/filesystem.squashfs (auto-detected in the live media)
+  --target-dir DIR     temporary mount point (default /target)
+  --plan               check everything and print what WOULD be done; changes nothing
+  --progress           print machine-readable "##PROGRESS pct step" lines (used by the graphical wizard)
+  --yes                skip the final typed confirmation (the password is still required)
+  -h, --help           this help
+
+Safety: the live media, mounted partitions and partitions smaller than 8 GiB are refused. In UEFI mode the EFI partition is mounted,
+never formatted, and the Windows boot files are not touched. In Legacy mode on a GPT disk a 1 MiB "bios_grub" partition is required
+(create it with GParted); MBR disks work as they are.
+USAGE
+}
+
+DISK=""; ROOT=""; EFIP=""; SWAPP=""; GRUBDISK=""; USERN=""; HOSTN="hddlive"; SQ=""; YES=0
+OSPROBER="auto"; LOCALE=""; KBD=""; KBDMODEL=""; TZN=""; PWSTDIN=0; PROGRESS=0; PLAN=0; T=/target; ALLOWFS=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --root) ROOT="${2:-}"; shift 2 ;;
+    --efi) EFIP="${2:-}"; shift 2 ;;
+    --swap) SWAPP="${2:-}"; shift 2 ;;
+    --grub-disk) GRUBDISK="${2:-}"; shift 2 ;;
+    --os-prober) OSPROBER="${2:-}"; shift 2 ;;
+    --allow-overwrite-fs) ALLOWFS=1; shift ;;
+    --user) USERN="${2:-}"; shift 2 ;;
+    --hostname) HOSTN="${2:-}"; shift 2 ;;
+    --password-stdin) PWSTDIN=1; shift ;;
+    --locale) LOCALE="${2:-}"; shift 2 ;;
+    --kbd) KBD="${2:-}"; shift 2 ;;
+    --kbd-model) KBDMODEL="${2:-}"; shift 2 ;;
+    --tz) TZN="${2:-}"; shift 2 ;;
+    --squashfs) SQ="${2:-}"; shift 2 ;;
+    --target-dir) T="${2:-}"; shift 2 ;;
+    --plan) PLAN=1; shift ;;
+    --progress) PROGRESS=1; shift ;;
+    --yes) YES=1; shift ;;
+    -*) echo "unknown option: $1" >&2; usage; exit 2 ;;
+    *) DISK="$1"; shift ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || exec sudo -E bash "$0" "$@"
+die() { echo "ERROR: $*" >&2; exit 1; }
+pg() { [ "$PROGRESS" -eq 1 ] && echo "##PROGRESS $1 $2"; return 0; }
+for t in parted mkfs.ext4 mkfs.vfat unsquashfs grub-install lsblk blkid chroot wipefs; do command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"; done
+
+ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+BIOSBOOT_GUID=21686148-6449-6e6f-744e-656564454649
+EFI=0; [ -d /sys/firmware/efi ] && EFI=1
+ptype() { lsblk -no PARTTYPE "$1" 2>/dev/null | head -n1 | tr 'A-Z' 'a-z'; }
+fsof() { blkid -o value -s TYPE "$1" 2>/dev/null; }
+disk_of() { local p; p=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n1); [ -n "$p" ] && echo "/dev/$p"; }
+size_of() { blockdev --getsize64 "$1" 2>/dev/null || echo 0; }
+human() { lsblk -dno SIZE "$1" 2>/dev/null | xargs; }
+is_mounted() { lsblk -nro MOUNTPOINT "$1" 2>/dev/null | grep -q .; }
+
+# ---- 1. find the system image
+if [ -z "$SQ" ]; then
+  for c in /cdrom/casper/filesystem.squashfs /run/live/medium/casper/filesystem.squashfs /lib/live/mount/medium/casper/filesystem.squashfs; do
+    [ -f "$c" ] && { SQ="$c"; break; }
+  done
+fi
+[ -n "$SQ" ] && [ -f "$SQ" ] || die "filesystem.squashfs not found. If you booted with 'load into RAM', mount the USB stick and pass --squashfs /path/casper/filesystem.squashfs"
+echo "System image: $SQ ($(du -h "$SQ" | cut -f1))"
+
+# disk and partition that hold the live media (never offered as a target)
+LIVEDISK=""; LIVEPART=""
+SRC=$(findmnt -no SOURCE -T "$SQ" 2>/dev/null || true)
+if [ -b "${SRC:-}" ]; then
+  LIVEPART="$SRC"
+  LIVEDISK=$(lsblk -no PKNAME "$SRC" 2>/dev/null | head -n1); [ -n "$LIVEDISK" ] && LIVEDISK="/dev/$LIVEDISK"
+fi
+
+list_disks() {
+  printf '\n%-16s %-8s %-28s %-18s %-6s %s\n' DEVICE SIZE MODEL SERIAL TRAN NOTES
+  lsblk -dpno NAME,SIZE,MODEL,SERIAL,TRAN,TYPE 2>/dev/null | awk '$NF=="disk" && $1!~/^\/dev\/fd/' | while read -r line; do
+    dev=$(echo "$line" | awk '{print $1}')
+    [ "$dev" = "$LIVEDISK" ] && note="<- live media (not allowed)" || note=""
+    is_mounted "$dev" && note="$note mounted partitions"
+    printf '%-16s %s\n' "$dev" "$(echo "$line" | cut -d' ' -f2-) $note"
+  done
+  echo
+}
+list_parts() {
+  echo; lsblk -pno NAME,SIZE,FSTYPE,LABEL,PARTTYPENAME,MOUNTPOINT 2>/dev/null | grep -v -E '^/dev/(loop|sr|fd|zram)' | sed 's/^/  /'; echo
+}
+# candidate root partitions: >= 8 GiB, not mounted, not the live media, not EFI/MSR/recovery/bios_grub
+root_candidates() {
+  lsblk -lpnb -o NAME,TYPE,SIZE,PARTTYPE 2>/dev/null | awk -v live="${LIVEPART:-none}" '
+    $2=="part" && $3>=8589934592 && $1!=live && tolower($4)!~/^(c12a7328|e3c9e316|de94bba4|21686148)/ {print $1}' |
+  while read -r d; do
+    is_mounted "$d" && continue
+    case "$(fsof "$d")" in ntfs|BitLocker|exfat|vfat|refs|ReFS) continue ;; esac
+    echo "$d"
+  done
+}
+esp_candidates() { lsblk -lpno NAME,PARTTYPE 2>/dev/null | awk -v e="$ESP_GUID" 'tolower($2)==e{print $1}'; }
+swap_candidates() { lsblk -lpno NAME,TYPE,FSTYPE 2>/dev/null | awk '$2=="part" && $3=="swap"{print $1}'; }
+
+# ---- 2. interactive text wizard (when no mode was given)
+pick() { # pick <prompt> <items...> -> sets REPLY_ITEM ; empty list -> returns 1
+  local prompt="$1"; shift; local -a it=("$@"); local i n
+  [ ${#it[@]} -gt 0 ] || return 1
+  i=1; for n in "${it[@]}"; do printf '  %d) %s  (%s %s %s)\n' "$i" "$n" "$(human "$n")" "$(fsof "$n")" "$(lsblk -dno LABEL "$n" 2>/dev/null)"; i=$((i+1)); done
+  while :; do read -r -p "$prompt" n || die "no input"; [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le ${#it[@]} ] && { REPLY_ITEM="${it[$((n-1))]}"; return 0; }; echo "Type a number from the list."; done
+}
+wizard() {
+  echo; echo "================ HDDLive installer (text mode) ================"
+  echo "Boot mode: $([ $EFI -eq 1 ] && echo UEFI || echo 'Legacy/BIOS')"
+  echo "Disks and partitions on this computer:"; list_parts
+  while :; do
+    echo "  1) Use existing partitions   (keeps Windows/other systems; only the partition you pick is formatted)"
+    echo "  2) Erase an ENTIRE disk      (automatic partitioning)"
+    echo "  g) Open GParted to resize/create partitions first (needs the graphical desktop)"
+    echo "  q) Quit"
+    read -r -p "Choice: " c || die "no input"
+    case "$c" in
+      g|G) command -v gparted >/dev/null && { gparted >/dev/null 2>&1 & wait; list_parts; } || echo "GParted needs the graphical session."; continue ;;
+      q|Q) exit 0 ;;
+      1)
+        mapfile -t RC < <(root_candidates)
+        [ ${#RC[@]} -gt 0 ] || { echo "No free partition of at least 8 GiB found. Use GParted (option g) to shrink Windows and create one."; continue; }
+        echo "Choose the partition for HDDLive (it will be FORMATTED, all its data is lost):"
+        pick "Number: " "${RC[@]}" || continue; ROOT="$REPLY_ITEM"
+        if [ "$EFI" -eq 1 ]; then
+          mapfile -t EC < <(esp_candidates)
+          if [ ${#EC[@]} -eq 0 ]; then echo "No EFI System Partition found; create a 300 MiB FAT32 partition with the 'esp' flag (GParted)."; ROOT=""; continue
+          elif [ ${#EC[@]} -eq 1 ]; then EFIP="${EC[0]}"; echo "EFI partition (reused, not formatted): $EFIP"
+          else echo "EFI partition to reuse (not formatted):"; pick "Number: " "${EC[@]}" && EFIP="$REPLY_ITEM"; fi
+        fi
+        mapfile -t SC < <(swap_candidates)
+        if [ ${#SC[@]} -gt 0 ]; then echo "Swap partition (optional):"; echo "  0) none"; read -r -p "Use $(echo "${SC[0]}") as swap? [y/N]: " a; [[ "$a" =~ ^[yYsS]$ ]] && SWAPP="${SC[0]}"; fi
+        return 0 ;;
+      2)
+        echo "Disks:"; list_disks
+        mapfile -t DC < <(lsblk -dpnb -o NAME,TYPE,SIZE 2>/dev/null | awk '$2=="disk" && $3>=12884901888 && $1!~/^\/dev\/fd/{print $1}' | grep -vx "${LIVEDISK:-none}" || true)
+        [ ${#DC[@]} -gt 0 ] || { echo "No disk of at least 12 GB."; continue; }
+        pick "Disk number (ALL its data will be erased): " "${DC[@]}" || continue; DISK="$REPLY_ITEM"; return 0 ;;
+    esac
+  done
+}
+if [ -z "$ROOT" ] && [ -z "$DISK" ]; then
+  [ -t 0 ] || die "no DISK/--root given and no terminal to ask (see --help)"
+  wizard
+fi
+
+# ---- 3. validate + build the plan
+MODE=erase; [ -n "$ROOT" ] && MODE=partition
+DOBIOS=1
+if [ "$MODE" = erase ]; then
+  [ -b "$DISK" ] || die "$DISK is not a block device"
+  [ "$(lsblk -dno TYPE "$DISK")" = "disk" ] || die "$DISK is not a whole disk (give the disk, or use --root PART for a partition)"
+  [ "$DISK" != "$LIVEDISK" ] || die "$DISK holds the live media; choose another disk"
+  is_mounted "$DISK" && die "$DISK has mounted partitions; unmount them first (and make sure it is the right disk!)"
+  [ "$(size_of "$DISK")" -ge $((12*1024*1024*1024)) ] || die "$DISK is smaller than 12 GB"
+  [ "$OSPROBER" = auto ] && OSPROBER=off
+  GRUBDISK="$DISK"
+else
+  [ -z "$DISK" ] || die "give either a DISK (erase mode) or --root PART, not both"
+  [ -b "$ROOT" ] || die "$ROOT is not a block device"
+  [ "$(lsblk -dno TYPE "$ROOT")" = "part" ] || die "$ROOT is not a partition"
+  [ "$ROOT" != "$LIVEPART" ] || die "$ROOT holds the live media"
+  is_mounted "$ROOT" && die "$ROOT is mounted; unmount it first"
+  [ "$(size_of "$ROOT")" -ge $((8*1024*1024*1024)) ] || die "$ROOT is smaller than 8 GiB"
+  case "$(ptype "$ROOT")" in "$ESP_GUID"|"$BIOSBOOT_GUID"|e3c9e316-0b5c-4db8-817d-f92df00215ae|de94bba4-06d1-4d40-a16a-bfd50179d6ac) die "$ROOT is an EFI/MSR/recovery/bios_grub partition, not a place for the system" ;; esac
+  RFS=$(fsof "$ROOT")
+  case "$RFS" in ntfs|BitLocker|exfat|vfat|refs|ReFS) [ "$ALLOWFS" -eq 1 ] || die "$ROOT currently holds $RFS (probably Windows or data). Refusing to format it. Free a different partition with GParted, or pass --allow-overwrite-fs if you are sure." ;; esac
+  [ -n "$GRUBDISK" ] || GRUBDISK=$(disk_of "$ROOT")
+  [ -b "$GRUBDISK" ] || die "cannot find the disk of $ROOT"
+  if [ "$EFI" -eq 1 ]; then
+    if [ -z "$EFIP" ]; then
+      mapfile -t EC < <(esp_candidates)
+      if [ ${#EC[@]} -eq 1 ]; then EFIP="${EC[0]}"
+      elif [ ${#EC[@]} -eq 0 ]; then die "UEFI boot but no EFI System Partition found. Create a ~300 MiB FAT32 partition flagged 'esp' (GParted) or pass --efi PART"
+      else
+        RD=$(disk_of "$ROOT"); EFIP=""; for e in "${EC[@]}"; do [ "$(disk_of "$e")" = "$RD" ] && { [ -z "$EFIP" ] && EFIP="$e" || EFIP="AMBIG"; }; done
+        { [ -n "$EFIP" ] && [ "$EFIP" != AMBIG ]; } || die "several EFI partitions found (${EC[*]}); pass --efi PART"
+      fi
+    fi
+    [ -b "$EFIP" ] || die "$EFIP is not a block device"
+    [ "$(fsof "$EFIP")" = vfat ] || die "$EFIP is not FAT (an EFI System Partition must be FAT32)"
+    is_mounted "$EFIP" && die "$EFIP is mounted; unmount it first"
+    [ "$EFIP" != "$ROOT" ] || die "root and EFI partitions must differ"
+  else
+    [ -z "$EFIP" ] || echo "NOTE: Legacy/BIOS boot: the EFI partition $EFIP is ignored."; EFIP=""
+  fi
+  if [ -n "$SWAPP" ]; then
+    [ -b "$SWAPP" ] || die "$SWAPP is not a block device"; is_mounted "$SWAPP" && die "$SWAPP is mounted"
+    sf=$(fsof "$SWAPP"); { [ -z "$sf" ] || [ "$sf" = swap ]; } || die "$SWAPP holds $sf, not swap; refusing"
+    [ "$SWAPP" != "$ROOT" ] || die "root and swap must differ"
+  fi
+  PTT=$(blkid -p -o value -s PTTYPE "$GRUBDISK" 2>/dev/null)
+  HASBB=0; lsblk -lpno NAME,PARTTYPE "$GRUBDISK" 2>/dev/null | awk -v e="$BIOSBOOT_GUID" 'tolower($2)==e{f=1} END{exit !f}' && HASBB=1
+  if [ "$EFI" -eq 1 ]; then
+    DOBIOS=0; [ "$PTT" = gpt ] && [ "$HASBB" -eq 1 ] && DOBIOS=1
+  else
+    if [ "$PTT" = gpt ] && [ "$HASBB" -eq 0 ]; then die "Legacy/BIOS boot on a GPT disk ($GRUBDISK) needs a 1 MiB 'bios_grub' partition. Create it with GParted (unformatted, flag bios_grub) and run again."; fi
+    DOBIOS=1
+  fi
+  [ "$OSPROBER" = auto ] && OSPROBER=on
+fi
+case "$OSPROBER" in on|off) ;; *) die "--os-prober must be on or off" ;; esac
+
+# ---- 4. account data (asked BEFORE anything is changed)
+if [ "$PLAN" -ne 1 ]; then
+  if [ -z "$USERN" ] && [ -t 0 ]; then read -r -p "User name to create (lowercase, e.g. tech): " USERN; fi
+  echo "$USERN" | grep -Eq '^[a-z_][a-z0-9_-]{0,30}$' || die "invalid or missing user name"
+  [ -n "$HOSTN" ] || HOSTN=hddlive
+  echo "$HOSTN" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,62}$' || die "invalid host name"
+  if [ "$PWSTDIN" -eq 1 ]; then IFS= read -r PW1 || PW1=""; PW2="$PW1"
+  else read -r -s -p "Password for $USERN: " PW1; echo; read -r -s -p "Repeat the password: " PW2; echo; fi
+  [ -n "$PW1" ] && [ "$PW1" = "$PW2" ] || die "passwords are empty or do not match"
+fi
+
+# ---- 5. show the plan and confirm
+echo
+echo "================ PLAN ================"
+echo "Boot mode ........ $([ $EFI -eq 1 ] && echo UEFI || echo Legacy/BIOS)"
+if [ "$MODE" = erase ]; then
+  echo "Mode ............. ERASE the WHOLE disk"
+  echo "Disk ............. $DISK ($(lsblk -dno MODEL,SIZE,SERIAL "$DISK" | xargs))  -> new GPT: bios_grub + EFI 512 MiB + ext4 root"
+else
+  echo "Mode ............. PARTITIONS (other partitions are NOT touched)"
+  echo "Root (FORMAT) .... $ROOT ($(human "$ROOT"), currently: ${RFS:-empty/unknown}) -> ext4, label hddlive"
+  [ -n "$EFIP" ] && echo "EFI (reused) ..... $EFIP ($(human "$EFIP")) - not formatted, only EFI/HDDLive is added"
+  [ -n "$SWAPP" ] && echo "Swap ............. $SWAPP ($(human "$SWAPP")) - mkswap"
+  echo "GRUB (BIOS) ...... $([ "$DOBIOS" -eq 1 ] && echo "$GRUBDISK" || echo 'not needed (UEFI)')"
+fi
+echo "List other systems in the GRUB menu (os-prober) ... $OSPROBER"
+[ "$PLAN" -ne 1 ] && echo "User ............. $USERN   host: $HOSTN   locale: ${LOCALE:-image default}   keyboard: ${KBD:-image default}   timezone: ${TZN:-image default}"
+echo "======================================"
+if [ "$PLAN" -eq 1 ]; then echo "(plan only: nothing was changed)"; exit 0; fi
+if [ "$YES" -ne 1 ]; then
+  if [ "$MODE" = erase ]; then
+    read -r -p "Type the device path ($DISK) to continue: " A; [ "$A" = "$DISK" ] || die "cancelled"
+    read -r -p "Type ERASE to confirm: " A; [ "$A" = "ERASE" ] || die "cancelled"
+  else
+    read -r -p "Type FORMAT to format $ROOT and install: " A; [ "$A" = "FORMAT" ] || die "cancelled"
+  fi
+fi
+
+# ---- 6. install
+case "$DISK" in *[0-9]) P="${DISK}p" ;; *) P="$DISK" ;; esac
+cleanup() { umount -R "$T" 2>/dev/null; }
+trap cleanup EXIT
+step() { echo; echo "== $*"; }
+mkdir -p "$T"
+
+if [ "$MODE" = erase ]; then
+  pg 3 partition; step "Partitioning $DISK (GPT: bios_grub + EFI + root)"
+  wipefs -a "$DISK" >/dev/null 2>&1
+  parted -s "$DISK" mklabel gpt mkpart bios 1MiB 3MiB set 1 bios_grub on mkpart ESP fat32 3MiB 515MiB set 2 esp on mkpart root ext4 515MiB 100% || die "partitioning failed"
+  partprobe "$DISK" 2>/dev/null; udevadm settle; sleep 2
+  [ -b "${P}2" ] && [ -b "${P}3" ] || die "partitions did not appear (${P}2 / ${P}3)"
+  EFIP="${P}2"; ROOT="${P}3"
+  mkfs.vfat -F32 "${EFIP}" >/dev/null || die "mkfs.vfat failed"
+else
+  pg 3 partition; step "Formatting $ROOT"
+  wipefs -a "$ROOT" >/dev/null 2>&1
+fi
+mkfs.ext4 -q -F -L hddlive "$ROOT" || die "mkfs.ext4 failed"
+if [ -n "$SWAPP" ]; then mkswap -L swap "$SWAPP" >/dev/null || die "mkswap failed"; fi
+
+pg 8 copy; step "Copying the system (a few minutes)"
+mount "$ROOT" "$T" || die "mount root failed"
+if [ -n "$EFIP" ]; then mkdir -p "$T/boot/efi"; mount "$EFIP" "$T/boot/efi" || die "mount EFI partition failed"; fi
+if [ "$PROGRESS" -eq 1 ]; then
+  unsquashfs -percentage -f -d "$T" "$SQ" | while IFS= read -r l; do
+    case "$l" in ''|*[!0-9]*) ;; *) pg $((8 + l * 62 / 100)) copy ;; esac
+  done
+  [ "${PIPESTATUS[0]}" -eq 0 ] || die "copy failed"
+else
+  unsquashfs -f -d "$T" "$SQ" || die "copy failed"
+fi
+
+pg 72 configure; step "Configuring"
+UR=$(blkid -s UUID -o value "$ROOT")
+{ printf 'UUID=%s / ext4 errors=remount-ro 0 1\n' "$UR"
+  [ -n "$EFIP" ] && printf 'UUID=%s /boot/efi vfat umask=0077 0 1\n' "$(blkid -s UUID -o value "$EFIP")"
+  [ -n "$SWAPP" ] && printf 'UUID=%s none swap sw 0 0\n' "$(blkid -s UUID -o value "$SWAPP")"
+} > "$T/etc/fstab"
+echo "$HOSTN" > "$T/etc/hostname"
+grep -q "127.0.1.1" "$T/etc/hosts" 2>/dev/null && sed -i "s/^127\.0\.1\.1.*/127.0.1.1 $HOSTN/" "$T/etc/hosts" || echo "127.0.1.1 $HOSTN" >> "$T/etc/hosts"
+for d in dev dev/pts proc sys run; do mount --bind "/$d" "$T/$d"; done
+chroot "$T" useradd -m -s /bin/bash -G sudo,adm,plugdev,dialout,cdrom,disk "$USERN" || die "useradd failed"
+printf '%s:%s\n' "$USERN" "$PW1" | chroot "$T" chpasswd || die "chpasswd failed"
+if [ -n "$LOCALE" ]; then
+  grep -q "^$LOCALE" "$T/etc/locale.gen" 2>/dev/null || echo "$LOCALE UTF-8" >> "$T/etc/locale.gen"
+  chroot "$T" locale-gen >/dev/null 2>&1; chroot "$T" update-locale "LANG=$LOCALE" "LANGUAGE=${LOCALE%%.*}" 2>/dev/null || echo "LANG=$LOCALE" > "$T/etc/default/locale"
+fi
+if [ -n "$KBD" ]; then
+  printf 'XKBMODEL="%s"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' "${KBDMODEL:-pc105}" "$KBD" > "$T/etc/default/keyboard"
+fi
+if [ -n "$TZN" ] && [ -f "$T/usr/share/zoneinfo/$TZN" ]; then
+  ln -sf "/usr/share/zoneinfo/$TZN" "$T/etc/localtime"; echo "$TZN" > "$T/etc/timezone"
+fi
+# os-prober: ON lists Windows/other systems in the GRUB menu; OFF (rescue machine, erase mode) keeps the installed system from probing other disks
+sed -i '/^GRUB_DISTRIBUTOR/d' "$T/etc/default/grub"; echo 'GRUB_DISTRIBUTOR="HDDLive"' >> "$T/etc/default/grub"
+if [ "$OSPROBER" = on ]; then
+  command -v os-prober >/dev/null 2>&1 && [ -x "$T/usr/bin/os-prober" ] || echo "WARNING: os-prober missing in the image; other systems will not be listed"
+  sed -i '/^GRUB_DISABLE_OS_PROBER/d;/^GRUB_TIMEOUT_STYLE/d;/^GRUB_TIMEOUT=/d' "$T/etc/default/grub"
+  printf 'GRUB_DISABLE_OS_PROBER=false\nGRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=8\n' >> "$T/etc/default/grub"
+else
+  sed -i '/^GRUB_DISABLE_OS_PROBER/d' "$T/etc/default/grub"; echo 'GRUB_DISABLE_OS_PROBER=true' >> "$T/etc/default/grub"
+fi
+
+pg 78 bootloader; step "Initramfs and GRUB"
+chroot "$T" update-initramfs -u -k all || die "update-initramfs failed"
+pg 88 bootloader
+if [ "$DOBIOS" -eq 1 ]; then chroot "$T" grub-install --target=i386-pc "$GRUBDISK" || echo "WARNING: BIOS/Legacy GRUB failed (UEFI boot may still work)"; fi
+if [ -n "$EFIP" ]; then
+  NV=""; [ "$EFI" -eq 1 ] || NV="--no-nvram"
+  if [ "$MODE" = erase ]; then BID=ubuntu; else BID=HDDLive; fi
+  chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=$BID $NV || echo "WARNING: UEFI GRUB failed"
+  # removable fallback: always on a fresh disk; on a shared EFI partition only when nobody owns the fallback path yet (never overwrite Windows' copy)
+  if [ "$MODE" = erase ] || [ ! -e "$T/boot/efi/EFI/BOOT/BOOTX64.EFI" ]; then
+    chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram || true
+  fi
+fi
+pg 93 bootloader
+# os-prober (run by update-grub) cannot read an ESP that is mounted outside the chroot view: release it so Windows' boot manager is detected
+if [ -n "$EFIP" ] && mountpoint -q "$T/boot/efi"; then umount "$T/boot/efi" || echo "WARNING: could not unmount the EFI partition before update-grub"; fi
+chroot "$T" update-grub || die "update-grub failed"
+if [ "$OSPROBER" = on ]; then
+  echo; echo "Other systems found by GRUB:"
+  grep -E "^menuentry '" "$T/boot/grub/grub.cfg" | grep -viE "hddlive|ubuntu|xubuntu|advanced|memory|uefi firmware" | sed "s/menuentry '\([^']*\)'.*/  - \1/" | sort -u
+fi
+sync
+
+pg 98 finish
+cleanup; trap - EXIT
+echo
+echo "DONE. HDDLive is installed on $ROOT (user: $USERN)."
+echo "Reboot, remove the live USB/DVD and pick HDDLive (or Windows) in the boot menu."
+echo "Bench protections are kept; to restore normal behaviour: sudo rm /etc/udev/rules.d/99-disable-udisk-automount.rules"
+pg 100 done
