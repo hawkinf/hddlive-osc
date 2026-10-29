@@ -297,7 +297,7 @@ if [ -b "${SRC:-}" ]; then LIVEDISK=$(lsblk -no PKNAME "$SRC" 2>/dev/null | head
 # ---- 2. choose the disk
 list_disks() {
   printf '\n%-16s %-8s %-28s %-18s %-6s %s\n' DEVICE SIZE MODEL SERIAL TRAN NOTES
-  lsblk -dpno NAME,SIZE,MODEL,SERIAL,TRAN,TYPE 2>/dev/null | awk '$NF=="disk"' | while read -r line; do
+  lsblk -dpno NAME,SIZE,MODEL,SERIAL,TRAN,TYPE 2>/dev/null | awk '$NF=="disk" && $1!~/^\/dev\/fd/' | while read -r line; do
     dev=$(echo "$line" | awk '{print $1}')
     [ "$dev" = "$LIVEDISK" ] && note="<- live media (not allowed)" || note=""
     mp=$(lsblk -nro MOUNTPOINT "$dev" 2>/dev/null | grep -c .)
@@ -307,7 +307,7 @@ list_disks() {
   echo
 }
 echo "Disks seen by this system (the target will be COMPLETELY ERASED):"; list_disks
-CAND=$(lsblk -dpno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}' | grep -vx "${LIVEDISK:-none}" || true)
+CAND=$(lsblk -dpnb -o NAME,TYPE,SIZE 2>/dev/null | awk '$2=="disk" && $3>=12884901888 && $1!~/^\/dev\/fd/{print $1}' | grep -vx "${LIVEDISK:-none}" || true)
 EX=$(echo "$CAND" | head -n1); [ -n "$EX" ] || EX=/dev/sda
 if [ -z "$DISK" ]; then
   [ "$(echo "$CAND" | grep -c .)" -eq 1 ] && echo "Only one possible target disk on this computer: $EX"
