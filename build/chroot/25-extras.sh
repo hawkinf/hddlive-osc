@@ -307,7 +307,17 @@ list_disks() {
   echo
 }
 echo "Disks seen by this system (the target will be COMPLETELY ERASED):"; list_disks
-[ -n "$DISK" ] || { read -r -p "Target disk (for example /dev/sdb): " DISK; }
+CAND=$(lsblk -dpno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}' | grep -vx "${LIVEDISK:-none}" || true)
+EX=$(echo "$CAND" | head -n1); [ -n "$EX" ] || EX=/dev/sda
+if [ -z "$DISK" ]; then
+  [ "$(echo "$CAND" | grep -c .)" -eq 1 ] && echo "Only one possible target disk on this computer: $EX"
+  while :; do
+    read -r -p "Type the target disk as listed above (this one will be ERASED), e.g. $EX: " DISK || die "no input"
+    case "$DISK" in /dev/*) ;; ?*) DISK="/dev/$DISK" ;; esac
+    [ -b "$DISK" ] && break
+    echo "'$DISK' is not a disk on this system. Choose one of: $(echo $CAND)"; DISK=""
+  done
+fi
 [ -b "$DISK" ] || die "$DISK is not a block device"
 [ "$(lsblk -dno TYPE "$DISK")" = "disk" ] || die "$DISK is not a whole disk (give the disk, not a partition)"
 [ "$DISK" != "$LIVEDISK" ] || die "$DISK holds the live media; choose another disk"
