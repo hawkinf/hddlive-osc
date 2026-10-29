@@ -174,6 +174,7 @@ class Wizard(tk.Tk):
         st.configure("Treeview", rowheight=24, font=("Noto Sans", 9)); st.configure("Treeview.Heading", font=("Noto Sans", 9, "bold"))
         st.configure("Go.TButton", font=("Noto Sans", 10, "bold"), foreground="#ffffff", background=ACCENT)
         st.map("Go.TButton", background=[("active", "#d77d3a"), ("disabled", "#cfcfcf")])
+        st.configure("Horizontal.TProgressbar", troughcolor="#d9d3ca", background=ACCENT, thickness=20, bordercolor="#b9b2a8", lightcolor=ACCENT, darkcolor=ACCENT)
         self.efi_mode = os.path.isdir("/sys/firmware/efi")
         self.v = dict(lang=tk.StringVar(value=LANG[0]), kbd=tk.StringVar(), tz=tk.StringVar(), type=tk.StringVar(value="part"),
                       disk=tk.StringVar(), root=tk.StringVar(), efi=tk.StringVar(), swap=tk.StringVar(), osp=tk.BooleanVar(value=True),
@@ -274,7 +275,7 @@ class Wizard(tk.Tk):
         self.destroy()
 
     def head(self, text):
-        ttk.Label(self.body, text=text, style="H.TLabel").pack(anchor="w", pady=(0, 10))
+        self.hl = ttk.Label(self.body, text=text, style="H.TLabel"); self.hl.pack(anchor="w", pady=(0, 10))
 
     # ---------- pages
     def page_welcome(self):
@@ -352,7 +353,7 @@ class Wizard(tk.Tk):
         tv = ttk.Treeview(self.body, columns=[c[0] for c in cols], show="headings", height=7)
         for c, t, w in cols: tv.heading(c, text=t); tv.column(c, width=w, anchor="w")
         for p in self.parts:
-            tv.insert("", "end", values=(p["dev"], human(p["size"]), p["fs"] or "-", p["label"], p["role"], p["diskmodel"] or p["disk"]))
+            tv.insert("", "end", iid=p["dev"], values=(p["dev"], human(p["size"]), p["fs"] or "-", p["label"], p["role"], p["diskmodel"] or p["disk"]))
         tv.pack(fill="x")
         rc = root_candidates(self.parts); ec = esp_list(self.parts)
         sc = [p for p in self.parts if p["fs"] == "swap" and not p["mounted"]]
@@ -360,6 +361,11 @@ class Wizard(tk.Tk):
         ttk.Label(f, text=T("root")).grid(row=0, column=0, sticky="w", pady=4)
         cb = ttk.Combobox(f, textvariable=self.v["root"], values=[self.part_label(p) for p in rc], state="readonly", width=70); cb.grid(row=0, column=1, sticky="w", padx=8)
         if rc and self.pick_dev(self.v["root"].get()) not in [p["dev"] for p in rc]: self.v["root"].set(self.part_label(rc[0]) if len(rc) == 1 else "")
+        def pick_row(_=None):          # clicking a row of the table selects it as the HDDLive partition (when it is a valid candidate)
+            sel = tv.selection()
+            for q in rc:
+                if sel and q["dev"] == sel[0]: self.v["root"].set(self.part_label(q))
+        tv.bind("<<TreeviewSelect>>", pick_row)
         if self.efi_mode:
             ttk.Label(f, text=T("efi")).grid(row=1, column=0, sticky="w", pady=4)
             ce = ttk.Combobox(f, textvariable=self.v["efi"], values=[self.part_label(p) for p in ec], state="readonly", width=70); ce.grid(row=1, column=1, sticky="w", padx=8)
@@ -461,8 +467,10 @@ class Wizard(tk.Tk):
 
     def finished(self, rc):
         self.running = False
+        if getattr(self, "auto", False): self.after(45000, self.destroy)     # test hook (--auto): close the window by itself after the result was on screen
         for w in self.body.winfo_children():
             if isinstance(w, ttk.Label) and w.cget("text") == T("prog_wait"): w.config(text="")
+        self.hl.config(text=T("done_h") if rc == 0 else T("fail_h"))
         if rc == 0:
             self.bar["value"] = 100; self.status.config(text=T("done_h"), foreground="#1b7a2f")
             ttk.Label(self.body, text=T("done_t"), font=("Noto Sans", 10, "bold")).pack(anchor="w", pady=6, before=self.status)
@@ -487,6 +495,7 @@ def main():
     if "--preset" in args: preset = json.load(open(args[args.index("--preset") + 1], encoding="utf-8"))
     w = Wizard(start, preset)
     if "--auto" in args:               # test hook: jump straight to the install with the preset values
+        w.auto = True
         w.after(1500, lambda: w.show("progress"))
     w.mainloop()
     return 0
