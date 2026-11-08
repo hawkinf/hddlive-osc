@@ -16,7 +16,7 @@ Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer versio
 |---|---|
 | Format | Hybrid ISO (BIOS + UEFI); can be written to a USB stick with `dd` / Rufus in DD mode / Ventoy |
 | Base | **Xubuntu 24.04.5 LTS "Noble Numbat"** (Xfce 4.18), standard support until April 2029 |
-| Kernel | **7.0.0-38-generic** (HWE of the 24.04.5 series), with the **oscdriver 2.6.8** module built via DKMS |
+| Kernel | **7.0.0-42-generic** (HWE of the 24.04.5 series), with the **oscdriver 2.6.8** module built via DKMS |
 | Boot | **GRUB 2.12** on BIOS (El Torito) and UEFI (signed shim; Secure Boot works for booting, **but oscdriver does not load with Secure Boot enabled**) |
 | Filesystem | a single `casper/filesystem.squashfs` (xz) — the official 24.04 ISO is layered; here it is flattened |
 | Live user | `xubuntu`, passwordless sudo (SSH installed but **disabled**) |
@@ -113,7 +113,7 @@ A forensic GUI for **`.dd`/`.E01` (EWF)/AFF images** with MD5/SHA hashing, verif
 ### 2.7 Clonezilla 5.5.25 · Partclone · Partimage · FSArchiver (apt + ★)
 Image/clone of **healthy disks**, copying only the **used** blocks (per filesystem):
 * **Clonezilla** (`sudo clonezilla`, ncurses interface) — orchestrates Partclone/Partimage/dd; saves/restores whole disk/partition images, locally or over the network (SSH/SMB/NFS).
-* **Partclone** — ★ **0.3.50** (compiled) with `partclone.ext4/ntfs/fat/xfs/btrfs/f2fs/hfsp/dd/restore/info/chkimg`. Understands the FS structure, copies only used blocks, produces a compact and verifiable image.
+* **Partclone** — ★ **0.3.52** (compiled) with `partclone.ext4/ntfs/fat/xfs/btrfs/f2fs/hfsp/dd/restore/info/chkimg`. Understands the FS structure, copies only used blocks, produces a compact and verifiable image.
 * **Partimage 0.6.9** — legacy (ext2/3, old NTFS, FAT…); only for restoring old images.
 * **FSArchiver** — ★ **0.8.9**: archives filesystems **into a file** with compression and encryption, restores to a different partition size/type.
 
@@ -173,7 +173,7 @@ Scans the **whole image, without interpreting the FS**, extracting e-mails, URLs
 ### 3.8 binwalk 2.3.4 · yara 4.5 · libimage-exiftool-perl 12.76 · chntpw (apt)
 * **binwalk:** finds files/firmware embedded in blobs (signatures + entropy). · **yara:** detection rules. · **exiftool:** reads/edits metadata of photos/videos/documents (useful to sort a carving result by capture date). · **chntpw:** resets/edits the password of local Windows accounts (SAM) with the NTFS drive mounted (**authorized** use only).
 
-### 3.9 Double Commander 1.2.9 (GTK2) — ★ bin
+### 3.9 Double Commander 1.2.11 (GTK2) — ★ bin
 A **two-pane** file manager (Total Commander style): copy/move large volumes between the mounted image and the destination, synchronize folders, compare by content, batch rename, file hashes. Desktop shortcut.
 
 ---
@@ -228,7 +228,7 @@ A **two-pane** file manager (Total Commander style): copy/move large volumes bet
 | **Hard Disk Sentinel** (Linux, console) | bin 0.20c | **Health/performance/temperature** rating of the disks and prediction; `sudo hdsentinel`. Proprietary vendor binary downloaded by the build scripts (not in the repository); follow the vendor's license terms |
 | **hdparm** | ★ 9.65 | ATA: `-I` identify, `-tT` benchmark, ATA security, **HPA/DCO** (`-N`), SATA link. Destructive options (`--security-erase`, `--yes-i-know-what-i-am-doing`) require explicit confirmation |
 | **sdparm / sg3_utils** (`sg_*`) | sg3 ★ **1.49** | Raw **SCSI/SAS/SATA(SAT)** commands: `sg_inq`, `sg_readcap`, `sg_logs`, `sg_verify`, `sg_format`, `sg_scan`, `sg_sanitize`… |
-| **nvme-cli** | ★ **3.1** (apt 2.8) | NVMe: `nvme list`, `nvme smart-log /dev/nvme0`, `id-ctrl`, format/sanitize |
+| **nvme-cli** | ★ **3.2** (apt 2.8) | NVMe: `nvme list`, `nvme smart-log /dev/nvme0`, `id-ctrl`, format/sanitize |
 | **lsscsi, smp-utils, lshw, inxi, hardinfo, cpu-x, dmidecode, lm-sensors, usbutils, pciutils** | apt | Hardware inventory (SAS ports/expander, temperature, devices) |
 | **fio, bonnie++, stress-ng, memtester** | apt | Disk/CPU/RAM **benchmark** and **stress**; `memtester 2048 1` tests RAM in user mode |
 | **memtest86+ 7.00** | apt | RAM test at boot ("Test memory" entry, BIOS only) |
@@ -300,18 +300,18 @@ The image has no graphical installer. `sudo hddlive-install` (Desktop shortcut "
 | smartmontools | ★ 7.5 | 7.4 |
 | hdparm | ★ 9.65 | 9.65 |
 | sg3_utils | ★ 1.49 | 1.46 |
-| nvme-cli | ★ 3.1 | 2.8 |
+| nvme-cli | ★ 3.2 | 2.8 |
 | mdadm | ★ 4.6 | 4.3 |
 | TestDisk/PhotoRec | ★ 7.2 (+7.3-WIP) | 7.1 |
 | Sleuth Kit | ★ 4.15.0 | 4.12.1 |
 | libewf | ★ 20260924 | 20140814 |
 | ntfsprogs | ★ 2026.9.28 | 2022.10.3 |
 | e2fsprogs | ★ 1.47.4 | 1.47.0 |
-| btrfs-progs | ★ 7.1 | 6.6.3 |
+| btrfs-progs | ★ 7.3 | 6.6.3 |
 | xfsprogs | ★ 7.2.1 | 6.6.0 |
-| partclone | ★ 0.3.50 | 0.3.27 |
+| partclone | ★ 0.3.52 | 0.3.27 |
 | fsarchiver | ★ 0.8.9 | 0.8.7 |
-| cryptsetup | ★ 2.8.0 | 2.7.0 |
+| cryptsetup | ★ 2.8.8 | 2.7.0 |
 | exfatprogs | ★ 1.4.3 | 1.2.2 |
 | nilfs-utils | ★ 2.3.1 | — |
 | GParted | ★ 1.8.1 | 1.5.0 |
@@ -323,7 +323,7 @@ The image has no graphical installer. `sudo hddlive-install` (Desktop shortcut "
 | R-Studio / R-Linux | $ 5.5 / 6.5 | — |
 | UFS Explorer Pro | $ latest from the vendor's site (only if `ACCEPT_UFS_EULA=yes`) | — |
 | Hard Disk Sentinel | 0.20c | — |
-| Double Commander | 1.2.9 | — |
+| Double Commander | 1.2.11 | — |
 | Autopsy | 4.23.1 (optional, not in the default build) | — |
 | Firefox | 158 (Mozilla deb) | snap |
 

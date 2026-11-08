@@ -22,7 +22,7 @@ get https://dmde.com/download/dmde-4-5-0-849-beta-lin64-gui.zip              dmd
 get https://dmde.com/download/dmde-4-5-0-849-beta-lin64-gtk3.zip              dmde-4-5-0-849-beta-lin64-gtk3.zip
 get https://www.hdsentinel.com/hdslin/hdsentinel-020c-x64.zip                hdsentinel-020c-x64.zip
 get https://www.r-studio.com/downloads/RStudio5_x64.deb                      RStudio5_x64.deb || true
-get https://github.com/doublecmd/doublecmd/releases/download/v1.2.9/doublecmd-1.2.9.gtk2.x86_64.tar.xz doublecmd-1.2.9.gtk2.x86_64.tar.xz
+get https://github.com/doublecmd/doublecmd/releases/download/v1.2.11/doublecmd-1.2.11.gtk2.x86_64.tar.xz doublecmd-1.2.11.gtk2.x86_64.tar.xz
 get https://www.r-studio.com/downloads/RLinux6_x64.deb                       RLinux6_x64.deb || true
 get https://www.cgsecurity.org/testdisk-7.2.linux26-x86_64.tar.bz2           testdisk-7.2.linux26-x86_64.tar.bz2
 get https://github.com/smartmontools/smartmontools/releases/download/RELEASE_7_5/smartmontools-7.5.tar.gz smartmontools-7.5.tar.gz
@@ -33,7 +33,7 @@ get http://sg.danny.cz/sg/p/sg3_utils-1.49.tar.xz                            sg3
 get https://github.com/exfatprogs/exfatprogs/releases/download/1.4.3/exfatprogs-1.4.3.tar.xz exfatprogs-1.4.3.tar.xz
 get https://github.com/nilfs-dev/nilfs-utils/archive/refs/tags/v2.3.1.tar.gz nilfs-utils-2.3.1.tar.gz
 get https://github.com/simsong/bulk_extractor/releases/download/v2.2.0/bulk_extractor-2.2.0.tar.gz bulk_extractor-2.2.0.tar.gz
-get https://github.com/linux-nvme/nvme-cli/archive/refs/tags/v3.1.tar.gz     nvme-cli-3.1.tar.gz
+get https://github.com/linux-nvme/nvme-cli/archive/refs/tags/v3.2.tar.gz     nvme-cli-3.2.tar.gz
 get https://github.com/md-raid-utilities/mdadm/archive/refs/tags/mdadm-4.6.tar.gz mdadm-4.6.tar.gz
 get https://github.com/GNOME/gparted/archive/refs/tags/GPARTED_1_8_1.tar.gz   gparted-1.8.1.tar.gz
 get https://github.com/ashaduri/gsmartcontrol/archive/refs/tags/v2.0.2.tar.gz gsmartcontrol-2.0.2.tar.gz
@@ -48,12 +48,12 @@ ls -la "$EXTRAS" | tee -a "$LOGS/build.log"
 # --- (24.04) new sources built by 27-newer.sh (dl/extras-new) ---
 XN="$DL/extras-new"; mkdir -p "$XN"
 getn() { [ -s "$XN/$2" ] && { log "already have $2"; return; }; curl -fL -A "Mozilla/5.0" -o "$XN/$2.part" "$1" && mv "$XN/$2.part" "$XN/$2" || { log "FAILED $1"; return 1; }; }
-getn https://mirrors.edge.kernel.org/pub/linux/kernel/people/kdave/btrfs-progs/btrfs-progs-v7.1.tar.xz btrfs-progs-v7.1.tar.xz
+getn https://mirrors.edge.kernel.org/pub/linux/kernel/people/kdave/btrfs-progs/btrfs-progs-v7.3.tar.xz btrfs-progs-v7.3.tar.xz
 getn https://mirrors.edge.kernel.org/pub/linux/utils/fs/xfs/xfsprogs/xfsprogs-7.2.1.tar.xz xfsprogs-7.2.1.tar.xz
 getn https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.xz e2fsprogs-1.47.4.tar.xz
-getn https://github.com/Thomas-Tsai/partclone/archive/refs/tags/0.3.50.tar.gz partclone-0.3.50.tar.gz
+getn https://github.com/Thomas-Tsai/partclone/archive/refs/tags/0.3.52.tar.gz partclone-0.3.52.tar.gz
 getn https://github.com/fdupoux/fsarchiver/releases/download/0.8.9/fsarchiver-0.8.9.tar.gz fsarchiver-0.8.9.tar.gz
-getn https://mirrors.edge.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.0.tar.xz cryptsetup-2.8.0.tar.xz
+getn https://mirrors.edge.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.8.tar.xz cryptsetup-2.8.8.tar.xz
 
 # --- original HDDSuperClone 2.3.3.pro (legacy) + HDDSCViewer + hddscripts: extracted from the old ISO (reproducible) ---
 if [ ! -s "$XN/legacy-hddsuperclone-2.3.3.tar.gz" ] && [ -s "$OLD_ISO" ]; then

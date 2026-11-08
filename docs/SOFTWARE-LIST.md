@@ -39,7 +39,7 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | recoverdm | 0.20-8 | Ubuntu apt | recovery from bad optical/floppy media |
 | Guymager | 0.8.13-2build2 | Ubuntu apt | forensic imager GUI (dd/E01/AFF) |
 | Clonezilla | 5.5.25-1 | Ubuntu apt | image/clone healthy disks |
-| Partclone | 0.3.50 | built from source (apt fallback: 0.3.27+repack-2build2) | file-system-aware imaging of used blocks only |
+| Partclone | 0.3.52 | built from source (apt fallback: 0.3.27+repack-2build2) | file-system-aware imaging of used blocks only |
 | Partimage | 0.6.9-11build2 | Ubuntu apt | legacy partition imaging |
 | FSArchiver | 0.8.9 | built from source (apt fallback: 0.8.7-1build2) | file-system archives with compression/encryption |
 | libewf tools (ewfacquire, ewfinfo, ewfverify, ewfmount...) | 20260924 | built from source (apt fallback: 20140814-1build3) | create/verify/mount EnCase E01 images |
@@ -74,7 +74,7 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | YARA | 4.5.0-1build2 | Ubuntu apt | pattern-matching rules |
 | ExifTool | 12.76+dfsg-1 | Ubuntu apt | read/write file metadata |
 | chntpw | 140201-1 | Ubuntu apt | reset local Windows account passwords (authorized use only) |
-| Double Commander | 1.2.9 (GTK2) | upstream binary | two-pane file manager |
+| Double Commander | 1.2.11 (GTK2) | upstream binary | two-pane file manager |
 
 ### Partitions, file systems, RAID and encryption
 
@@ -89,7 +89,7 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | os-prober | 1.81ubuntu4 | Ubuntu apt | detect installed operating systems |
 | ntfs-3g / ntfsprogs tools | 2026.9.28 | built from source (mount still uses the apt ntfs-3g) (apt fallback: 1:2022.10.3-1.2ubuntu3.2) | ntfsclone, ntfsfix, ntfsresize, ntfsundelete... |
 | e2fsprogs | 1.47.4 | built from source (apt fallback: 1.47.0-2.4~exp1ubuntu4.1) | ext2/3/4 tools |
-| btrfs-progs | 7.1 | built from source (apt fallback: 6.6.3-1.1build2) | Btrfs tools (check, restore, rescue) |
+| btrfs-progs | 7.3 | built from source (apt fallback: 6.6.3-1.1build2) | Btrfs tools (check, restore, rescue) |
 | xfsprogs | 7.2.1 | built from source (apt fallback: 6.6.0-1ubuntu2.1) | XFS tools |
 | xfsdump | 3.1.11-0.1build1 | Ubuntu apt | XFS dump/restore |
 | dosfstools | 4.2-1.1build1 | Ubuntu apt | FAT tools |
@@ -106,7 +106,7 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | LVM2 | 2.03.16-3ubuntu3.2 | Ubuntu apt | logical volumes |
 | dmraid | 1.0.0.rc16-12ubuntu2 | Ubuntu apt | fake/BIOS RAID |
 | multipath-tools | 0.9.4-5ubuntu8.2 | Ubuntu apt | multipath (installed but disabled) |
-| cryptsetup | 2.8.0 | built from source (in /opt/cryptsetup) (apt fallback: 2:2.7.0-1ubuntu4.2) | LUKS / dm-crypt / VeraCrypt |
+| cryptsetup | 2.8.8 | built from source (in /opt/cryptsetup) (apt fallback: 2:2.7.0-1ubuntu4.2) | LUKS / dm-crypt / VeraCrypt |
 | dislocker | 0.7.3-3.1build2 | Ubuntu apt | open BitLocker volumes |
 | libbde-utils | 20190102-2.1build2 | Ubuntu apt | BitLocker inspection |
 | libvshadow-utils | 20190323-2.1build1 | Ubuntu apt | Windows shadow copies |
@@ -131,7 +131,7 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | hdparm | 9.65 | built from source (apt fallback: 9.65+ds-1build1) | ATA identify, benchmark, HPA, security |
 | sdparm | 1.12-1 | Ubuntu apt | SCSI/SAS parameter tool |
 | sg3_utils | 1.49 | built from source (apt fallback: 1.46-3ubuntu4.1) | raw SCSI/SAS/SAT commands |
-| nvme-cli | 3.1 | built from source (apt fallback: 2.8-1ubuntu0.1) | NVMe identify, SMART log, format |
+| nvme-cli | 3.2 | built from source (apt fallback: 2.8-1ubuntu0.1) | NVMe identify, SMART log, format |
 | lsscsi | 0.32-1build1 | Ubuntu apt | list SCSI/SATA devices |
 | smp-utils | 0.99-1 | Ubuntu apt | SAS expander management |
 | lshw / lshw-gtk | lshw 02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1; lshw-gtk 02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1 | Ubuntu apt | hardware inventory |
@@ -222,3 +222,20 @@ Generated from the built image (Xubuntu 24.04.5, October 2026). Three sections:
 | mtools | 4.0.43-1build1 | Ubuntu apt | MS-DOS/FAT tools |
 
 *167 entries.* The 65 OpenSuperClone scripts live in `/usr/bin/oscscripts/` and the 47 legacy scripts (if provided) in `/usr/local/bin/hddscripts/`.
+
+## Added in the 2026-11-08 update
+| Program | Version | Source | What it is |
+|---|---|---|---|
+| xrdp (+ xorgxrdp) | 0.9.24 (0.9.19) | apt | remote desktop over RDP; **installed but off by default** — turn it on with `hddlive-rdp` (creates the `rdp` user, asks for a password, prints the address, port 3389) |
+| wimtools | 1.14.4 | apt | `wimlib-imagex`: inspect and extract Windows WIM images |
+| libfvde-utils | 20190104 | apt | read macOS FileVault2 volumes (`fvdeinfo`, `fvdemount`) |
+| hashdeep | 4.4 | apt | recursive hash audit of folders |
+| dvdisaster | 0.79.10 | apt | recover data from damaged CDs/DVDs (GUI) |
+| myrescue | 0.9.8 | apt | copy the good areas of a failing disk first |
+| ddpt | 0.97 | apt | `dd` for SCSI/ATA devices |
+| bmap-tools | 3.7 | apt | fast image writing with `bmaptool` |
+| fatresize | 1.1.0 | apt | resize FAT partitions |
+| KDiskMark | 3.1.3 | apt | disk benchmark (GUI, fio) |
+| btop | 1.3.0 | apt | resource monitor (terminal) |
+| vmfs6-tools / vmfs-tools | 0.2.1 / 0.2.5 | apt | read VMware VMFS6 / VMFS5 datastores |
+

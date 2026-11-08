@@ -78,26 +78,26 @@ ITS
 </locatingRules>
 LOC
   unpack "$X/gparted-1.8.1.tar.gz" $SRC/gp; cd $SRC/gp; (./autogen.sh --prefix=/usr/local --disable-doc || (autoreconf -fi && ./configure --prefix=/usr/local --disable-doc)) ; [ -x ./configure ] || exit 1; ./configure --prefix=/usr/local --disable-doc >/dev/null; make -j$J >/dev/null; make install >/dev/null; test -x /usr/local/bin/gparted; ls -la /usr/local/bin/gparted /usr/local/libexec/gpartedbin; }
-f_nvme() { python3 -m venv /opt/mesonvenv; export PATH=/opt/mesonvenv/bin:$PATH; /opt/mesonvenv/bin/pip install -q meson ninja; unpack "$X/nvme-cli-3.1.tar.gz" $SRC/nvme; cd $SRC/nvme
+f_nvme() { python3 -m venv /opt/mesonvenv; export PATH=/opt/mesonvenv/bin:$PATH; /opt/mesonvenv/bin/pip install -q meson ninja; unpack "$X/nvme-cli-3.2.tar.gz" $SRC/nvme; cd $SRC/nvme
   /opt/mesonvenv/bin/meson setup build --prefix=/usr/local --sbindir=sbin -Ddocs=false -Dpython=disabled; /opt/mesonvenv/bin/ninja -C build >/dev/null; /opt/mesonvenv/bin/ninja -C build install >/dev/null
   rm -rf /opt/mesonvenv; ldconfig; (/usr/local/sbin/nvme version || /usr/local/bin/nvme version) 2>&1 | head -1 || true; }
 
 
 # ---------------------------------------------------------------- file systems / imaging / crypto at the LATEST upstream versions (go to /usr/local or /opt; apt's stay as a fallback)
 XN=/root/extras-new
-f_btrfs() { unpack "$XN/btrfs-progs-v7.1.tar.xz" $SRC/btrfs; cd $SRC/btrfs; ./configure --prefix=/usr/local --disable-documentation --disable-python >/dev/null; make -j$J >/dev/null; make install >/dev/null; ldconfig; /usr/local/bin/btrfs --version | head -1; }
+f_btrfs() { unpack "$XN/btrfs-progs-v7.3.tar.xz" $SRC/btrfs; cd $SRC/btrfs; ./configure --prefix=/usr/local --disable-documentation --disable-python >/dev/null; make -j$J >/dev/null; make install >/dev/null; ldconfig; /usr/local/bin/btrfs --version | head -1; }
 f_xfs() { unpack "$XN/xfsprogs-7.2.1.tar.xz" $SRC/xfs; cd $SRC/xfs; ./configure --prefix=/usr/local >/dev/null; make -j$J >/dev/null
   ST=$SRC/xfs-stage; rm -rf $ST; make install DESTDIR=$ST >/dev/null
   find $ST -type f -perm -u+x \( -path '*/sbin/*' -o -path '*/bin/*' \) | while read -r f; do install -m755 "$f" /usr/local/sbin/; done
   /usr/local/sbin/xfs_repair -V; /usr/local/sbin/mkfs.xfs -V; }
 f_e2fs() { unpack "$XN/e2fsprogs-1.47.4.tar.xz" $SRC/e2; cd $SRC/e2; ./configure --prefix=/usr/local --with-root-prefix=/usr/local --disable-elf-shlibs --disable-fuse2fs --disable-uuidd --disable-fsck --disable-libblkid --disable-libuuid >/dev/null; make -j$J >/dev/null; make install >/dev/null
   /usr/local/sbin/e2fsck -V 2>&1 | head -1; /usr/local/sbin/mke2fs -V 2>&1 | head -1; /usr/local/sbin/debugfs -V 2>&1 | head -1; }
-f_partclone() { unpack "$XN/partclone-0.3.50.tar.gz" $SRC/pc; cd $SRC/pc; autoreconf -fi >/dev/null 2>&1
+f_partclone() { unpack "$XN/partclone-0.3.52.tar.gz" $SRC/pc; cd $SRC/pc; autoreconf -fi >/dev/null 2>&1
   EN="--enable-extfs --enable-ntfs --enable-fat --enable-hfsp --enable-btrfs --enable-xfs --enable-f2fs --enable-ncursesw"
   CPPFLAGS=-I/opt/ntfs-3g/include LDFLAGS="-L/opt/ntfs-3g/lib -Wl,-rpath,/opt/ntfs-3g/lib" PKG_CONFIG_PATH=/opt/ntfs-3g/lib/pkgconfig ./configure --prefix=/usr/local $EN >/dev/null; make -j$J >/dev/null; make install-exec >/dev/null;   # install-exec: the GitHub tarball does not include the generated man pages
   /usr/local/sbin/partclone.extfs --version 2>&1 | head -2; ls /usr/local/sbin | grep -c partclone; }
 f_fsarchiver() { unpack "$XN/fsarchiver-0.8.9.tar.gz" $SRC/fsa; cd $SRC/fsa; ./configure --prefix=/usr/local --sbindir=/usr/local/sbin >/dev/null; make -j$J >/dev/null; make install >/dev/null; /usr/local/sbin/fsarchiver --version 2>&1 | head -1; }
-f_cryptsetup() { unpack "$XN/cryptsetup-2.8.0.tar.xz" $SRC/cs; cd $SRC/cs
+f_cryptsetup() { unpack "$XN/cryptsetup-2.8.8.tar.xz" $SRC/cs; cd $SRC/cs
   LDFLAGS="-Wl,-rpath,/opt/cryptsetup/lib" ./configure --prefix=/opt/cryptsetup --libdir=/opt/cryptsetup/lib --disable-udev --disable-ssh-token --disable-asciidoc --disable-static --disable-nls >/dev/null
   make -j$J >/dev/null; make install >/dev/null
   for b in cryptsetup veritysetup integritysetup; do ln -sf /opt/cryptsetup/sbin/$b /usr/local/sbin/$b; done
@@ -105,6 +105,9 @@ f_cryptsetup() { unpack "$XN/cryptsetup-2.8.0.tar.xz" $SRC/cs; cd $SRC/cs
 
 # ---------------------------------------------------------------- apt (light and optional)
 f_apt_extra() { "${APT[@]}" install binwalk; binwalk --help 2>&1 | head -1 || true; }
+f_apt_new() { NEWP="wimtools libfvde-utils hashdeep dvdisaster myrescue ddpt bmap-tools fatresize kdiskmark btop vmfs6-tools vmfs-tools"
+  SIM=$(apt-get -s install --no-install-recommends $NEWP | grep -E '^Inst linux-(image|modules|generic)' || true); [ -z "$SIM" ] || { echo "puxaria outro kernel: $SIM"; exit 1; }
+  "${APT[@]}" install --no-install-recommends $NEWP; wimlib-imagex --version | head -1; hashdeep -V | head -1; btop --version | head -1; }
 f_guestfs() { SIM=$(apt-get -s install --no-install-recommends libguestfs-tools | grep -E '^Inst linux-(image|modules|generic)' || true); [ -z "$SIM" ] || { echo "libguestfs would pull in another kernel: $SIM"; exit 1; }
   "${APT[@]}" install --no-install-recommends libguestfs-tools; guestfish --version | head -1 || true; }
 f_multipath() { "${APT[@]}" install multipath-tools; systemctl mask multipathd.service multipathd.socket 2>/dev/null; ln -sf /dev/null /etc/udev/rules.d/56-multipath.rules; ln -sf /dev/null /etc/udev/rules.d/11-dm-mpath.rules; multipath -h 2>&1 | head -1 || true; }
@@ -134,6 +137,7 @@ try fsarchiver f_fsarchiver
 try cryptsetup f_cryptsetup
 try e2fsprogs f_e2fs
 try binwalk f_apt_extra
+try apt_new f_apt_new
 try libguestfs f_guestfs
 try multipath f_multipath
 try ufs_explorer f_ufs

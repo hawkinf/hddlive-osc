@@ -58,6 +58,8 @@ cli $P 8-smartctl  "SMART in the terminal (smartctl)" utilities-terminal "smartc
 cli $P 9-hdparm    "hdparm / sg3 / nvme (terminal)" utilities-terminal "hdparm - ATA: info and speed" "  sudo hdparm -I /dev/sdX   identify" "  sudo hdparm -tT /dev/sdX  speed" "sg3_utils: sudo sg_inq /dev/sdX ; sudo sg_readcap /dev/sdX ; sudo sg_logs /dev/sdX" "NVMe: sudo nvme smart-log /dev/nvme0"
 cli $P 91-memtester "Test RAM (memtester)" computer "memtester - tests RAM from user mode" "  sudo memtester 2048 1    tests 2048 MB once" "For a full test use at boot: Test memory - BIOS only"
 mk $P 92-TaskManager  "Task Manager" "CPU, memory, processes"                          "xfce4-taskmanager"                      utilities-system-monitor false
+mk $P 93-KDiskMark  "KDiskMark (disk benchmark)" "Disk read and write speed (fio)" "kdiskmark" drive-harddisk false
+mk $P 94-btop      "btop (resource monitor)" "Live CPU, memory, disk and network (terminal)" "btop" utilities-system-monitor true
 
 # ================= 2 Clone first =================
 P=2-Clone-First
@@ -92,6 +94,8 @@ cli $P 93-foremost     "Foremost / Scalpel (terminal)" utilities-terminal "signa
 cli $P 94-bulk         "bulk_extractor (terminal)" utilities-terminal "extracts e-mails, URLs, cards, phone numbers from the whole image" "  bulk_extractor -o out/ img.img"
 cli $P 95-undelete     "Undelete NTFS/ext (terminal)" utilities-terminal "ntfsundelete: sudo ntfsundelete /dev/sdX1   lists deleted files" "extundelete: sudo extundelete /dev/sdX1 --restore-all" "ext4magic / scrounge-ntfs / fatcat are also installed"
 guide $P 96-Guide-recovery "Guide: recover files" 7-recover-files.txt
+mk $P 97-dvdisaster "dvdisaster (recover CD/DVD)" "Reads damaged optical media and recovers as much as possible" "dvdisaster" media-optical false
+cli $P 98-myrescue "myrescue (failing disk)" utilities-terminal "  sudo myrescue /dev/sdX image.img map   copies the good areas first" "For bad disks prefer OpenSuperClone or ddrescue"
 
 # ================= 4 RAID / NAS / encryption =================
 P=4-RAID-NAS-Encryption
@@ -102,6 +106,8 @@ cli $P 4-mdadm        "Software RAID (mdadm)" utilities-terminal "mdadm - does N
 cli $P 5-lvm          "LVM" utilities-terminal "  sudo pvs ; sudo vgs ; sudo lvs" "  sudo vgchange -ay            activate volumes" "  sudo kpartx -av img.img      partitions of an image"
 cli $P 6-cryptsetup   "LUKS / BitLocker (cryptsetup, dislocker)" utilities-terminal "LUKS: sudo cryptsetup luksOpen /dev/sdX1 name   ; header backup: sudo cryptsetup luksHeaderBackup" "BitLocker: sudo dislocker -V /dev/sdX1 -u -- /mnt/bl   ; then mount -o ro,loop /mnt/bl/dislocker-file /mnt/x"
 cli $P 7-zfs          "ZFS (read-only)" utilities-terminal "  sudo zpool import                         lists pools" "  sudo zpool import -o readonly=on -R /mnt/z NAME" "automatic import is OFF in this image"
+cli $P 8-filevault "macOS FileVault2 (libfvde)" utilities-terminal "  sudo fvdeinfo /dev/sdX2   volume information" "  sudo fvdemount -p PASSWORD /dev/sdX2 /mnt/fv   read-only mount  needs the password or recovery key"
+cli $P 9-vmfs "VMware VMFS (vmfs6-tools / vmfs-tools)" utilities-terminal "  sudo vmfs6-fuse /dev/sdX1 /mnt/vmfs   VMFS6 read-only" "  sudo vmfs-fuse /dev/sdX1 /mnt/vmfs   VMFS5"
 
 # ================= 5 Analyze images =================
 P=5-Analyze-Images
@@ -112,6 +118,7 @@ mk $P 3-Guymager      "Guymager"          "Forensic imaging"                    
 mk $P 4-DoubleCommander "Double Commander" "Browse files"                              "/opt/doublecmd/doublecmd"               $DC false
 cli $P 5-sleuthkit    "Sleuth Kit (terminal)" utilities-terminal "mmls img                    partitions" "fsstat -o OFFSET img         file system data" "fls -r -o OFFSET img         lists files, including deleted" "icat -o OFFSET img INODE > file   extracts" "tsk_recover -o OFFSET img out/   recovers deleted files"
 cli $P 6-exiftool     "exiftool / binwalk / yara (terminal)" utilities-terminal "exiftool photo.jpg ; exiftool -r -ext jpg -DateTimeOriginal folder/" "binwalk file   ;   yara rules.yar file"
+cli $P 8-hashdeep "hashdeep (hash audit)" utilities-terminal "  hashdeep -r -c sha256 folder/   hashes of everything" "  hashdeep -r -a -k list.txt folder/   verify against a list"
 guide $P 7-Guide-analysis "Guide: Sleuth Kit, EWF, carving" 3-analyze-images.txt
 
 # ================= 6 Repair safely =================
@@ -140,6 +147,7 @@ cli $P 3-rclone        "rclone (cloud)" utilities-terminal "rclone config       
 cli $P 4-sshfs         "Mount a server (sshfs / SMB / NFS)" utilities-terminal "  mkdir -p /mnt/srv ; sshfs user@host:/folder /mnt/srv" "  sudo mount -t cifs //host/share /mnt/srv -o username=USER" "  sudo mount -t nfs host:/folder /mnt/srv"
 cli $P 5-ssh           "Turn SSH on (remote access)" utilities-terminal "SSH is OFF by default. To turn it on:" "  sudo passwd xubuntu ; sudo systemctl start ssh" "Screen VNC: x11vnc -display :0 -passwd PASSWORD"
 mk $P 6-Sound          "Volume (pavucontrol)" "Audio control"                            "pavucontrol"                            audio-volume-high false
+mk $P 7-RDP "Remote desktop RDP (xrdp)" "Turns RDP on, creates the rdp user and shows the address (port 3389)" "bash -c 'hddlive-rdp; echo; read -p \"ENTER to close\"'" network-wired true
 
 # ================= 9 Utilities =================
 P=9-Utilities
@@ -152,6 +160,7 @@ mk $P 6-Gromit         "Gromit-MPX"         "Draw on the screen"                
 mk $P 7-ScreenRuler    "Screen ruler"       "Measure in pixels"                          "screenruler"                            applications-graphics false
 mk $P 8-nwipe          "nwipe - WIPE DISK (DESTRUCTIVE)" "Wipes the disk: data will NOT come back" "sudo nwipe"                     edit-delete true
 cli $P 9-f3            "f3 - fake flash drive/card?" utilities-terminal "  sudo f3probe --destructive /dev/sdX   WIPES the device" "  f3write /mnt/x ; f3read /mnt/x   non-destructive"
+cli $P 92-wim "WIM / FAT / bmaptool (wimtools, fatresize, bmap-tools)" utilities-terminal "  wimlib-imagex info file.wim   Windows images" "  wimlib-imagex apply file.wim 1 /mnt/dest   extract" "  sudo fatresize -s 8G /dev/sdX1   resize FAT" "  sudo bmaptool copy image.img /dev/sdX   fast image write"
 guide $P 91-Guide-install "Guide: install to disk / keep on USB" 8-install-to-disk.txt
 
 cat > "$D/README-HDDLive.txt" <<'EOF'
@@ -194,6 +203,7 @@ COMMERCIAL PROGRAMS
 
 PASSWORD AND NETWORK
  - Live user: xubuntu (sudo without a password). SSH is installed but OFF:  sudo passwd xubuntu; sudo systemctl start ssh
+ - Remote desktop RDP (xrdp) installed but OFF: run  hddlive-rdp  (creates the 'rdp' user, asks for a password and prints the address; port 3389). Turn off: hddlive-rdp off
 EOF
 cp "$D/README-HDDLive.txt" /usr/share/hddlive/README.txt
 

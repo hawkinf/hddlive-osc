@@ -65,7 +65,7 @@ if [ -s /root/extras-new/legacy-hddsuperclone-2.3.3.tar.gz ]; then
 else echo "(legacy HDDSuperClone not provided: skipped)"; fi
 
 echo "##### Double Commander 1.2.9 (gtk2) #####"
-rm -rf /opt/doublecmd; tar xJf "$X/doublecmd-1.2.9.gtk2.x86_64.tar.xz" -C /opt; chmod 755 /opt/doublecmd/doublecmd
+rm -rf /opt/doublecmd; tar xJf "$X/doublecmd-1.2.11.gtk2.x86_64.tar.xz" -C /opt; chmod 755 /opt/doublecmd/doublecmd
 ln -sf /opt/doublecmd/doublecmd /usr/local/bin/doublecmd
 cat > /usr/share/applications/doublecmd.desktop <<'EOF'
 [Desktop Entry]
@@ -245,6 +245,32 @@ install -m 755 /root/assets/hddlive-install /usr/local/bin/hddlive-install
 install -m 755 /root/assets/hddlive-installer /usr/local/bin/hddlive-installer
 sed -i 's/^DEFAULT_LANG = "pt"/DEFAULT_LANG = "en"/' /usr/local/bin/hddlive-installer
 python3 -c "import ast; ast.parse(open('/usr/local/bin/hddlive-installer').read())" && bash -n /usr/local/bin/hddlive-install && echo 'instalador (texto + grafico) OK'
+# ---- xrdp (area de trabalho remota RDP): instalado, mas DESLIGADO (igual ao SSH: a live nao tem senha). Ligar com: hddlive-rdp
+apt-get update >/dev/null 2>&1
+DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends xrdp xorgxrdp >/dev/null 2>&1 || echo '!!! AVISO: xrdp nao instalou'
+systemctl disable xrdp xrdp-sesman >/dev/null 2>&1 || true
+printf 'xfce4-session\n' > /etc/skel/.xsession; chmod 644 /etc/skel/.xsession
+cat > /usr/local/bin/hddlive-rdp <<'HDDLIVE_RDP_EOF'
+#!/bin/bash
+# hddlive-rdp: turns the remote-desktop service (xrdp, RDP) of this machine on/off. Usage:  hddlive-rdp [on|off|status]
+# Creates the user "rdp" (so it does not clash with the local session), asks for its password, starts the service and prints the addresses.
+[ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@"
+case "${1:-on}" in
+  off|stop) systemctl stop xrdp xrdp-sesman; echo "RDP is off."; exit 0 ;;
+  status) systemctl is-active xrdp; exit 0 ;;
+esac
+U=${RDP_USER:-rdp}
+if ! id "$U" >/dev/null 2>&1; then
+  useradd -m -s /bin/bash -G sudo,adm,plugdev,dialout,cdrom,disk "$U" && echo "User '$U' created."
+fi
+echo "Set the password of user '$U' (used to log in over RDP):"
+passwd "$U" || { echo "Password not set; aborting."; exit 1; }
+systemctl start xrdp-sesman xrdp || { echo "Could not start xrdp."; exit 1; }
+echo; echo "RDP IS ON (port 3389). Connect (mstsc / Remmina / xfreerdp) to one of these addresses, user '$U':"
+ip -4 -br addr show scope global | awk '{print "  " $3}' | sed 's#/.*##'
+echo; echo "To turn it off: hddlive-rdp off"
+HDDLIVE_RDP_EOF
+chmod 755 /usr/local/bin/hddlive-rdp; bash -n /usr/local/bin/hddlive-rdp && command -v xrdp && echo 'xrdp instalado (desligado)'
 cat > $G/8-install-to-disk.txt <<'EOF'
 MAKE HDDLIVE PERMANENT: INSTALL TO A DISK, OR KEEP IT ON THE USB STICK
 =======================================================================
@@ -314,7 +340,7 @@ chk "smartmontools 7.5" "smartctl --version 2>&1 | grep -q 'smartctl 7.5'"
 chk "btrfs-progs 7.x" "btrfs --version 2>&1 | grep -q 'v7'"
 chk "xfsprogs 7.x" "xfs_repair -V 2>&1 | grep -q 'version 7'"
 chk "e2fsprogs 1.47.4" "e2fsck -V 2>&1 | grep -q 1.47.4"
-chk "partclone 0.3.50" "partclone.extfs --version 2>&1 | grep -q 0.3.50"
+chk "partclone 0.3.52" "partclone.extfs --version 2>&1 | grep -q 0.3.52"
 chk "fsarchiver 0.8.9" "fsarchiver --version 2>&1 | grep -q 0.8.9"
 chk "cryptsetup 2.8" "cryptsetup --version 2>&1 | grep -q 'cryptsetup 2.8'"
 chk "ntfsclone 2026" "ntfsclone --version 2>&1 | grep -q 2026"
@@ -325,6 +351,9 @@ chk "Firefox (Mozilla deb)" "command -v firefox && ! snap list firefox"
 chk "anti-automount udev rule" "test -f /etc/udev/rules.d/99-disable-udisk-automount.rules"
 chk "hddlive-install present and valid" "test -x /usr/local/bin/hddlive-install && bash -n /usr/local/bin/hddlive-install"
 chk "hddlive-install v2 (modo particoes)" "hddlive-install --help | grep -q 'PARTITION mode'"
+chk "novos: wimtools/hashdeep/dvdisaster/btop/kdiskmark/myrescue" "command -v wimlib-imagex && command -v hashdeep && command -v dvdisaster && command -v btop && command -v kdiskmark && command -v myrescue"
+chk "Double Commander 1.2.11" "test -x /opt/doublecmd/doublecmd"
+chk "xrdp instalado e DESLIGADO por padrao" "command -v xrdp && test -x /usr/local/bin/hddlive-rdp && ! systemctl is-enabled xrdp 2>/dev/null | grep -q enabled"
 chk "instalador grafico (hddlive-installer --check)" "hddlive-installer --check"
 chk "os-prober e GParted (convivencia com o Windows)" "command -v os-prober && command -v gparted"
 chk "English-only image (no Portuguese language packs)" "! dpkg -l 'language-pack-pt*' 2>/dev/null | grep -q '^ii'"
