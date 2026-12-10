@@ -1,0 +1,263 @@
+HDDLive (Xubuntu 24.04.5 LTS) - LIST OF SOFTWARE
+Build of 2026-11-08 (English ISO)
+==============================================================================
+
+Live Xubuntu 24.04.5 image for data recovery, cloning of failing drives, disk
+diagnostics and forensics. Full dpkg list (2166 packages) is in ALL-PACKAGES.md:
+https://github.com/hawkinf/hddlive-osc/blob/main/docs/ALL-PACKAGES.md
+
+Legend: [P] = proprietary, downloaded from the vendor (not in the repository)
+        [O] = optional, only present if supplied at build time
+        Versions are those found inside the image. Where a newer upstream release
+        was built, the Ubuntu apt version is also kept as a fallback.
+
+SYSTEM BASE
+------------------------------------------------------------------------------
+* Operating system - Ubuntu 24.04.5 LTS "Noble Numbat" (Xubuntu flavour)
+* Kernel - 7.0.0-38-generic (HWE)
+* OpenSuperClone virtual-disk driver (oscdriver, DKMS) - 2.6.8 (built for the
+    image kernel)
+* GRUB / shim (boot) - grub-efi-amd64-signed 1.202.5+2.12-1ubuntu7.3 / shim-
+    signed 1.58+15.8-0ubuntu1
+* Live boot (casper) - 1.498
+* Python - 3.12.3
+* GCC / build tools in the image - 13.3.0 (kept so DKMS can rebuild the
+    driver)
+* Desktop - Xfce 4.18, Greybird theme, elementary-xfce-darker icons, Noto Sans
+    9
+* Packages installed (dpkg) - 2166
+
+CLONING AND IMAGING OF FAILING DRIVES
+------------------------------------------------------------------------------
+* OpenSuperClone (2.6.0-alpha1 (stable 2.5.0 kept as fallback)) - open-source
+    cloner/imager for drives with bad sectors: phased copy with a map, direct
+    AHCI/IDE/USB access, virtual-disk mode
+* OSCViewer / OpenSuperTool (2.6.0-alpha1) - viewer for the OpenSuperClone
+    log/domain; CLI tool mode
+* GNU ddrescue / ddrescuelog (1.30) - copies around read errors, keeps a
+    resumable mapfile
+* ddrescueview (0.4.5) - colored block map of a ddrescue mapfile [P] [O]
+* ddrutility (2.8-4) - finds which files are hit by the bad sectors of a
+    mapfile
+* safecopy (1.7-7) - alternative imager with block skip/retry strategies
+* dc3dd (7.3.1-2) - forensic dd with hashing and logging
+* dcfldd (1.9.1-1ubuntu2) - dd with on-the-fly hashing
+* recoverdm (0.20-8) - recovery from bad optical/floppy media
+* Guymager (0.8.13-2build2) - forensic imager GUI (dd/E01/AFF)
+* Clonezilla (5.5.25-1) - image/clone healthy disks
+* Partclone (0.3.52) - file-system-aware imaging of used blocks only
+* Partimage (0.6.9-11build2) - legacy partition imaging
+* FSArchiver (0.8.9) - file-system archives with compression/encryption
+* libewf tools (ewfacquire, ewfinfo, ewfverify, ewfmount...) (20260924) -
+    create/verify/mount EnCase E01 images
+* afflib-tools (3.7.20-1.1ubuntu5) - AFF forensic image tools
+* xmount (0.7.6-3build2) - present images as another format with a write cache
+* qemu-utils (qemu-img, qemu-nbd) (1:8.2.2+ds-0ubuntu1.18) - convert and mount
+    VMDK/VHD/QCOW2
+* rclone (1.75.2) - upload to Drive, OneDrive, S3, SFTP, SMB...
+* HDDSuperClone (legacy) (2.3.3_20220430) - original cloner, kept as a
+    fallback [P] [O]
+* HDDSCViewer (legacy) + 47 hddscripts (1.0_20220212) - log viewer and shell
+    scripts of the original HDDSuperClone [P] [O]
+
+FILE AND PARTITION RECOVERY
+------------------------------------------------------------------------------
+* DMDE (4.4.4.842 (stable) and 4.5.0.849 Beta (GTK3)) - disk editor and
+    logical recovery [P]
+* R-Studio (5.5.191803) - professional multi-filesystem recovery [P]
+* R-Linux (6.5.191754) - recovery for ext2/3/4 (and newer Btrfs/XFS support)
+    [P]
+* UFS Explorer Professional Recovery (latest from the vendor at build time) -
+    cross-platform recovery with strong RAID/NAS support [P] [O]
+* TestDisk / PhotoRec (7.2 (static) and 7.3-WIP) - partition recovery and
+    signature carving
+* QPhotoRec (7.2 (Qt5)) - PhotoRec with a graphical interface
+* Foremost (1.5.7-11) - header/footer file carving
+* Scalpel (1.60+git20240110.6960eb2-1build1) - configurable file carving
+* recoverjpeg (+ recovermov) (2.6.3-5) - photo/video carving
+* magicrescue (1.1.10+dfsg-2build2) - recipe-based carving
+* extundelete (0.2.4-3build2) - undelete on ext3/ext4 using the journal
+* ext4magic (0.3.2-14build2) - undelete on ext3/ext4
+* ext3grep (0.10.2-5) - ext3 undelete helper
+* scrounge-ntfs (0.9-10) - recover files from NTFS via the MFT
+* fatcat (1.1.1-3) - inspect/recover FAT file systems
+* bulk_extractor (2.2.0) - extracts e-mails, URLs, cards, phone numbers from
+    raw images
+* binwalk (2.3.4+dfsg1-5) - find embedded files/firmware
+* YARA (4.5.0-1build2) - pattern-matching rules
+* ExifTool (12.76+dfsg-1) - read/write file metadata
+* chntpw (140201-1) - reset local Windows account passwords (authorized use
+    only)
+* Double Commander (1.2.11 (GTK2)) - two-pane file manager
+
+PARTITIONS, FILE SYSTEMS, RAID AND ENCRYPTION
+------------------------------------------------------------------------------
+* GParted (1.8.1) - partition editor (writes to the disk)
+* GNOME Disks (46.0-1ubuntu3) - SMART, benchmark, partitions, images
+* gdisk / sgdisk (1.0.10-1build1) - GPT/MBR editor and recovery
+* gpart (1:0.3-10) - guesses lost partitions
+* kpartx (0.9.4-5ubuntu8.2) - map partitions of an image
+* efibootmgr (18-1build2) - UEFI boot entries
+* os-prober (1.81ubuntu4) - detect installed operating systems
+* ntfs-3g / ntfsprogs tools (2026.9.28) - ntfsclone, ntfsfix, ntfsresize,
+    ntfsundelete...
+* e2fsprogs (1.47.4) - ext2/3/4 tools
+* btrfs-progs (7.3) - Btrfs tools (check, restore, rescue)
+* xfsprogs (7.2.1) - XFS tools
+* xfsdump (3.1.11-0.1build1) - XFS dump/restore
+* dosfstools (4.2-1.1build1) - FAT tools
+* exfatprogs (1.4.3) - exFAT tools
+* nilfs-utils (2.3.1) - NILFS2 tools
+* f2fs-tools (1.16.0-1) - F2FS tools
+* jfsutils (1.1.15-5build4) - JFS tools
+* reiserfsprogs (1:3.6.27-7.1build1) - ReiserFS tools
+* hfsprogs / hfsplus / hfsutils (hfsprogs 540.1.linux3-5build3; hfsplus
+    1.0.4-17.1build1; hfsutils 3.2.6-16) - HFS/HFS+ tools
+* udftools (2.3-1build2) - UDF tools
+* bcache-tools (1.0.8-5build1) - bcache tools
+* OpenZFS (zfsutils-linux) (2.2.2-0ubuntu9.5) - ZFS tools (automatic import
+    disabled)
+* mdadm (4.6) - software RAID
+* LVM2 (2.03.16-3ubuntu3.2) - logical volumes
+* dmraid (1.0.0.rc16-12ubuntu2) - fake/BIOS RAID
+* multipath-tools (0.9.4-5ubuntu8.2) - multipath (installed but disabled)
+* cryptsetup (2.8.8) - LUKS / dm-crypt / VeraCrypt
+* dislocker (0.7.3-3.1build2) - open BitLocker volumes
+* libbde-utils (20190102-2.1build2) - BitLocker inspection
+* libvshadow-utils (20190323-2.1build1) - Windows shadow copies
+* libvhdi / libvmdk / libqcow utils (libvhdi-utils 20210425-1build5; libvmdk-
+    utils 20200926-2build5; libqcow-utils 20201213-1.1build2) - virtual disk
+    formats
+* libfsapfs-utils (20201107-1.1build2) - APFS
+* libfsntfs-utils (20200921-2.1build1) - NTFS inspection
+* libvslvm-utils (20181227-1.2build1) - LVM2 volumes
+* ecryptfs-utils (111-6ubuntu3) - eCryptfs encrypted folders
+* libguestfs-tools (1:1.52.0-5ubuntu3) - inspect VM images without booting
+* nbd-client (1:3.26.1-1ubuntu0.1) - network block devices
+* sshfs (3.7.3-1.1build3) - mount over SSH
+* nfs-common (1:2.6.4-3ubuntu5.1) - NFS client
+* cifs-utils (2:7.0-2ubuntu0.6) - SMB/CIFS client
+
+HARDWARE DIAGNOSTICS
+------------------------------------------------------------------------------
+* smartmontools (smartctl, smartd) (7.5) - S.M.A.R.T. reading and self-tests
+* GSmartControl (2.0.2) - graphical front-end for smartctl
+* Hard Disk Sentinel (Linux console) (0.20c) - health/performance/temperature
+    rating [P]
+* hdparm (9.65) - ATA identify, benchmark, HPA, security
+* sdparm (1.12-1) - SCSI/SAS parameter tool
+* sg3_utils (1.49) - raw SCSI/SAS/SAT commands
+* nvme-cli (3.2) - NVMe identify, SMART log, format
+* lsscsi (0.32-1build1) - list SCSI/SATA devices
+* smp-utils (0.99-1) - SAS expander management
+* lshw / lshw-gtk (lshw 02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1;
+    lshw-gtk 02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1) - hardware
+    inventory
+* inxi (3.3.34-1-1) - system information
+* HardInfo (0.5.1+git20180227-2.1build3) - hardware info and benchmark
+* CPU-X (5.0.3-2build2) - CPU/board/RAM information
+* dmidecode (3.5-3ubuntu0.2) - DMI/SMBIOS tables
+* lm-sensors (1:3.6.0-9build1) - temperature/fan sensors
+* usbutils (1:017-3build1) - lsusb
+* pciutils (1:3.10.0-2build1) - lspci
+* fio (3.36-1ubuntu0.1) - disk benchmark
+* bonnie++ (2.00a+nmu2build1) - file system benchmark
+* stress-ng (0.17.06-1build1) - CPU/RAM/IO stress tests
+* memtester (4.6.0-1) - RAM test from user mode
+* memtest86+ (7.00-1build1) - RAM test at boot (BIOS)
+* f3 (8.0-2build2) - detect counterfeit flash drives
+* nwipe (0.34-1build2) - secure disk wipe (destructive)
+* wipe (0.24-9) - secure file wipe
+* secure-delete (3.1-8) - secure deletion tools
+* disktype (9-12) - identify media/file system types
+* pv (1.8.5-2build1) - pipe progress
+* ncdu (1.19-0.1) - disk usage (terminal)
+* iotop (0.6-42-ga14256a-0.2build1) - I/O monitor
+* htop (3.3.0-4build1) - process monitor
+* Baobab (46.0-1build1) - disk usage (GUI)
+
+FORENSICS AND ANALYSIS
+------------------------------------------------------------------------------
+* The Sleuth Kit (4.15.0) - mmls, fls, icat, tsk_recover, mactime...
+* Autopsy (4.23.1) - graphical forensic platform [O]
+* wxHexEditor (0.24+repack-2build3) - hex editor for disks and huge images
+* GHex (46.0-1build1) - simple hex editor
+* hexedit (1.6-1) - terminal hex editor
+* dhex (0.69-4) - terminal hex diff editor
+* bvi (1.4.2-2) - vi-like binary editor
+
+DESKTOP, NETWORK AND UTILITIES
+------------------------------------------------------------------------------
+* Firefox (Mozilla deb) (158.0.1~build1) - web browser
+* Xfce session (4.18.3-1build2) - desktop environment (Xfce 4.18)
+* Xfce panel (4.18.4-1ubuntu0.1) - panel
+* xfdesktop (4.18.1-1build3) - desktop and wallpaper manager
+* Thunar (4.18.8-1build3) - file manager
+* LightDM (1.30.0-0ubuntu14) - display manager (autologin)
+* Mousepad (0.6.1-1build2) - text editor
+* Ristretto (0.13.1-1build2) - image viewer
+* Parole (4.18.1-1build2) - media player
+* Xfburn (0.7.0-1build2) - CD/DVD burning
+* SimpleScreenRecorder (0.4.4-3build4) - screen recording
+* Orage (4.18.0-1build3) - calendar
+* Gromit-MPX (1.5.1-1build2) - draw on the screen
+* Screen Ruler (1.2.1-1) - measure in pixels
+* OpenSSH server (1:9.6p1-3ubuntu13.20) - remote shell (disabled by default)
+* rsync (3.2.7-1ubuntu1.5) - file synchronization
+* lftp (4.9.2-2ubuntu1.1) - FTP/SFTP client
+* curl (8.5.0-2ubuntu10.16) - HTTP client
+* wget (1.21.4-1ubuntu4.5) - downloader
+* nmap (7.94+git20230807.3be01efb1+dfsg-3build2) - network scanner
+* tcpdump (4.99.4-3ubuntu4.24.04.1) - packet capture
+* iperf3 (3.16-1build2) - network throughput test
+* ethtool (1:6.7-1build1) - NIC settings
+* mtr-tiny (0.95-1.1ubuntu0.1) - traceroute+ping
+* whois (5.5.22) - whois client
+* x11vnc (0.9.16-10) - VNC server for the live screen
+* tmux (3.4-1ubuntu0.2) - terminal multiplexer
+* Midnight Commander (3:4.8.30-1ubuntu0.1) - terminal file manager
+* ranger (1.9.3-5ubuntu0.24.04.1) - terminal file manager
+* vim (2:9.1.0016-1ubuntu7.20) - text editor
+* git (1:2.43.0-1ubuntu7.4) - version control
+* gdb (15.1-1ubuntu1~24.04.1) - debugger
+* strace (6.8-0ubuntu2) - system call tracer
+* lsof (4.95.0-1build3) - open files
+* smem (1.5-2) - memory reporting
+* sysstat (12.6.1-2) - sar/iostat/mpstat
+* p7zip-full (16.02+transitional.1) - 7z archives
+* 7zip (23.01+dfsg-11) - 7-Zip
+* unrar (1:7.0.7-1build1) - RAR extraction
+* unar (1.10.7+ds1+really1.10.1-3build1) - universal archive extractor
+* cabextract (1.11-2) - CAB extraction
+* pigz (2.8-1) - parallel gzip
+* fdupes (1:2.3.0-1build1) - find duplicate files
+* rdfind (1.6.0-1build3) - find duplicate files
+* squashfs-tools (1:4.6.1-1build1) - squashfs tools
+* mtools (4.0.43-1build1) - MS-DOS/FAT tools
+
+ADDED IN THE 2026-11-08 UPDATE
+------------------------------------------------------------------------------
+* xrdp (+ xorgxrdp) (0.9.24 (0.9.19)) - remote desktop over RDP; installed but
+    off by default — turn it on with hddlive-rdp (creates the rdp user, asks
+    for a password, prints the address, port 3389)
+* wimtools (1.14.4) - wimlib-imagex: inspect and extract Windows WIM images
+* libfvde-utils (20190104) - read macOS FileVault2 volumes (fvdeinfo,
+    fvdemount)
+* hashdeep (4.4) - recursive hash audit of folders
+* dvdisaster (0.79.10) - recover data from damaged CDs/DVDs (GUI)
+* myrescue (0.9.8) - copy the good areas of a failing disk first
+* ddpt (0.97) - dd for SCSI/ATA devices
+* bmap-tools (3.7) - fast image writing with bmaptool
+* fatresize (1.1.0) - resize FAT partitions
+* KDiskMark (3.1.3) - disk benchmark (GUI, fio)
+* btop (1.3.0) - resource monitor (terminal)
+* vmfs6-tools / vmfs-tools (0.2.1 / 0.2.5) - read VMware VMFS6 / VMFS5
+    datastores
+
+==============================================================================
+Also included: 65 OpenSuperClone scripts (/usr/bin/oscscripts/), graphical installer
+(hddlive-installer), hddlive-install (install to one partition next to Windows),
+hddlive-rdp (enables xrdp, off by default).
+
+Project: https://github.com/hawkinf/hddlive-osc
+*** Use destructive tools (nwipe, GParted, dd) with care. chntpw: authorized use only. ***
