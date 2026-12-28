@@ -1,0 +1,92 @@
+#!/bin/bash
+# hddlive-usbtest - tests USB sticks, external disks and cards: NEGOTIATED port speed, READ speed (start, middle and end)
+# and kernel errors. READ ONLY by default (changes nothing on the device).
+#   hddlive-usbtest                    lists the USB devices and asks which one to test
+#   hddlive-usbtest /dev/sdX           tests that device (read)
+#   hddlive-usbtest /dev/sdX --full    reads the WHOLE device looking for unreadable sectors (slow; read only)
+#   hddlive-usbtest --fill /mountpoint f3write + f3read on a mount point: checks whether the capacity is real WITHOUT erasing what is there
+#   hddlive-usbtest /dev/sdX --fake    f3probe --destructive: quick fake-capacity test. ERASES EVERYTHING (asks for confirmation)
+set -u
+export LC_ALL=C
+S=""; [ "$(id -u)" -ne 0 ] && S="sudo"
+
+list_usb() {   # prints: device size model
+  lsblk -dpno NAME,TRAN,SIZE,MODEL,TYPE 2>/dev/null | awk '$2=="usb" && $NF=="disk" {n=$1; s=$3; $1=$2=$3=""; $NF=""; printf "%s|%s|%s\n", n, s, $0}'
+}
+sysfs_usb_dir() {   # climbs from /sys/block/sdX to the USB device directory (the one with the 'speed' file)
+  local p; p=$(readlink -f "/sys/block/$(basename "$1")/device" 2>/dev/null) || return 1
+  while [ -n "$p" ] && [ "$p" != "/" ] && [ ! -e "$p/speed" ]; do p=$(dirname "$p"); done
+  [ -e "$p/speed" ] && echo "$p"
+}
+speed_name() {
+  case "$1" in 1.5) echo "USB 1.0 (low)";; 12) echo "USB 1.1";; 480) echo "USB 2.0 (high, ~35-40 MB/s at most)";; 5000) echo "USB 3.0 / 3.2 Gen1 (5 Gbps)";;
+    10000) echo "USB 3.1 Gen2 (10 Gbps)";; 20000) echo "USB 3.2 Gen2x2 (20 Gbps)";; *) echo "$1 Mbps";; esac
+}
+rate() {  # rate <device> <skip_MiB> <count_MiB> -> MB/s read (direct reads, no cache)
+  local out; out=$($S dd if="$1" of=/dev/null bs=1M skip="$2" count="$3" iflag=direct 2>&1 | tail -n 1)
+  echo "$out" | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^(MB|GB|kB)\/s$/) { v=$(i-1); if ($i=="GB/s") v*=1000; if ($i=="kB/s") v/=1000; printf "%.1f", v } }'
+}
+verdict() { awk -v v="$1" 'BEGIN { if (v+0 < 5) print "VERY SLOW (suspicious: bad, fake or faulty stick)"; else if (v+0 < 15) print "slow"; else if (v+0 < 60) print "normal for USB 2 / ordinary stick"; else print "good" }'; }
+
+test_dev() {
+  local dev="$1" full="${2:-}"
+  [ -b "$dev" ] || { echo "$dev is not a block device."; return 1; }
+  local size_b size_mb; size_b=$($S blockdev --getsize64 "$dev"); size_mb=$((size_b / 1048576))
+  echo "=============== $dev ==============="
+  lsblk -dpno NAME,SIZE,MODEL,VENDOR,SERIAL,TRAN "$dev" 2>/dev/null
+  local d; d=$(sysfs_usb_dir "$dev")
+  if [ -n "$d" ]; then
+    local sp; sp=$(cat "$d/speed" 2>/dev/null)
+    echo "Negotiated port/link: $(speed_name "$sp")  [$sp Mbps]   product: $(cat "$d/product" 2>/dev/null)  manufacturer: $(cat "$d/manufacturer" 2>/dev/null)"
+    [ "$sp" = "480" ] && echo "  Note: if the device is USB 3 and runs at 480 Mbps, it is in a USB 2 port or the cable/port only speaks USB 2. Try a blue port (USB 3)."
+  fi
+  mount | grep -q "^$dev" && echo "  (this device has mounted partitions; the direct read test is still safe)"
+  if [ "$size_mb" -lt 8 ]; then echo "device too small to measure."; return 1; fi
+  local cnt=256; [ "$size_mb" -lt 1024 ] && cnt=$((size_mb / 4))
+  echo "Reading $cnt MiB at 3 points (start, middle, end) with direct reads..."
+  local r1 r2 r3
+  r1=$(rate "$dev" 0 "$cnt"); r2=$(rate "$dev" $((size_mb / 2)) "$cnt"); r3=$(rate "$dev" $((size_mb - cnt - 1)) "$cnt")
+  printf '  start: %6s MB/s   middle: %6s MB/s   end: %6s MB/s\n' "${r1:-?}" "${r2:-?}" "${r3:-?}"
+  [ -n "$r1" ] && echo "  Verdict (read): $(verdict "$r1")"
+  if [ -n "$r1" ] && [ -n "$r3" ]; then
+    awk -v a="$r1" -v b="$r3" 'BEGIN { if (a>0 && b>0 && (a/b>3 || b/a>3)) print "  WARNING: very different speed between start and end (degraded area or fake memory)." }'
+  fi
+  echo "--- SMART (works only on some adapters/external disks)"
+  $S smartctl -H -d sat "$dev" 2>/dev/null | grep -E "overall-health|result|SMART Health" || echo "  (no SMART through this adapter)"
+  if [ "$full" = "--full" ]; then
+    echo "--- full read ($size_mb MiB). Ctrl+C stops it."
+    $S dd if="$dev" of=/dev/null bs=4M iflag=direct status=progress conv=noerror 2>&1 | tail -n 3
+  fi
+  echo "--- recent kernel messages about $(basename "$dev") (read errors, USB resets):"
+  dmesg 2>/dev/null | grep -iE "$(basename "$dev")|usb [0-9-]+.*(reset|disconnect|error)|I/O error|over-current" | tail -n 8 || true
+  echo
+}
+
+case "${1:-}" in
+  -h|--help) sed -n '2,8p' "$0"; exit 0;;
+  --fill)
+    [ -d "${2:-}" ] || { echo "usage: hddlive-usbtest --fill /mount-point"; exit 1; }
+    command -v f3write >/dev/null || { echo "f3 is not installed"; exit 1; }
+    echo "Writing test files to $2 (uses the free space; delete the *.h2w files afterwards)..."
+    f3write "$2" && f3read "$2"; echo "To clean up:  rm -f $2/*.h2w"; exit 0;;
+  /dev/*)
+    DEV="$1"
+    if [ "${2:-}" = "--fake" ]; then
+      echo "WARNING: f3probe --destructive ERASES EVERYTHING on $DEV."
+      read -r -p "To continue type ERASE: " c; [ "$c" = "ERASE" ] || { echo "cancelled."; exit 1; }
+      mount | grep -q "^$DEV" && { echo "unmount the partitions of $DEV first."; exit 1; }
+      $S f3probe --destructive --time-ops "$DEV"; exit $?
+    fi
+    test_dev "$DEV" "${2:-}"; exit $?;;
+esac
+
+mapfile -t L < <(list_usb)
+[ "${#L[@]}" -gt 0 ] || { echo "No USB storage device found. Plug it in and try again (lsusb -t shows the USB tree)."; exit 1; }
+echo "USB storage devices:"
+i=0; for l in "${L[@]}"; do i=$((i+1)); IFS='|' read -r n s m <<< "$l"; printf '  %d) %s  %s  %s\n' "$i" "$n" "$s" "$m"; done
+if [ "${#L[@]}" -eq 1 ]; then pick=1; else read -r -p "Which one to test? [1-$i] " pick; fi
+case "$pick" in ''|*[!0-9]*) echo "invalid option"; exit 1;; esac
+[ "$pick" -ge 1 ] && [ "$pick" -le "$i" ] || { echo "invalid option"; exit 1; }
+IFS='|' read -r DEV _ _ <<< "${L[$((pick-1))]}"
+test_dev "$DEV"
+echo "Other tests:  hddlive-usbtest $DEV --full   (reads everything)   |   hddlive-usbtest --fill /mountpoint   (real capacity, without erasing)   |   hddlive-usbtest $DEV --fake   (ERASES)"

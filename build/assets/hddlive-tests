@@ -1,0 +1,560 @@
+#!/usr/bin/env python3
+# hddlive-tests - HARDWARE TEST ASSISTANT.
+# You pick, from a list, which tests to run. For each one the assistant shows HOW to test, WHAT TO EXPECT (normal result)
+# and WHICH SIGNS point to a defect; then it runs the test and asks for the result. At the end it writes a report.
+#
+#   hddlive-tests              assistant (on-screen menu, uses whiptail)
+#   hddlive-tests --list       lists every test and its name
+#   hddlive-tests --card ID    shows only the instructions of one test (e.g. --card keyboard)
+#   hddlive-tests --quick      opens with the quick routine already selected
+#   hddlive-tests --text       uses plain text menus (no whiptail)
+#   hddlive-tests --check      checks that the programs used by the tests are installed
+# The assistant writes nothing to the disks. The stress tests (CPU, power supply, video) heat up the computer.
+import datetime
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import textwrap
+
+# --------------------------------------------------------------------------------------------------------------------
+# Each test: id, group, title, time, what it tests, steps, what to expect (normal), signs of a defect, command
+# --------------------------------------------------------------------------------------------------------------------
+TESTS = []
+
+
+def T(id, grupo, titulo, tempo, oque, passos, normal, defeito, cmd, req=None, gui=False, aviso=""):
+    TESTS.append(dict(id=id, grupo=grupo, titulo=titulo, tempo=tempo, oque=oque, passos=passos, normal=normal, defeito=defeito,
+                      cmd=cmd, req=req, gui=gui, aviso=aviso))
+
+
+# ---------------- SCREEN AND VIDEO ----------------
+T("screen", "Screen and video", "Screen: dead pixels, stains and geometry", "3 min",
+  "Monitor or laptop panel: dead or stuck pixels, stains, light bleed, gradient and geometry.",
+  ["The test opens in FULL SCREEN with a solid color. Press SPACE to change color (black, white, red, green, blue, cyan, magenta, yellow, gray, gradient, grid, checkerboard).",
+   "On each color look at the whole screen from up close, then from a distance. Turn the room light off to judge the black better.",
+   "Left arrow goes back to the previous color. ESC quits the test."],
+  ["Each color looks UNIFORM, with no dots that differ from the rest.",
+   "White without yellowish or bluish stains; black without strong glow in the corners (slight light bleed is normal on some IPS panels).",
+   "Continuous gradient, no abrupt bands. Grid with squares of the same size and no cut-off edges."],
+  ["BLACK dot on the white screen = dead pixel. COLORED dot on the black screen = stuck pixel.",
+   "Dark or light stains, vertical or horizontal lines, flicker, 'ghost' image (retention).",
+   "Swapped colors or a color that does not appear (bad cable, poor connector contact or video card)."],
+  "hddlive-screentest", gui=True)
+
+T("edid", "Screen and video", "Monitor and cable: identification (EDID)", "1 min",
+  "Whether the monitor identifies itself correctly over the cable (manufacturer, model, native resolution).",
+  ["The program lists each connected monitor and what it reports.",
+   "Use the arrows/PageDown to read; Q quits."],
+  ["Manufacturer, model and the panel's native resolution appear as 'preferred' or 'native'.",
+   "A list of several supported resolutions and refresh rates."],
+  ["'No monitor with a readable EDID' with the monitor connected: bad cable, port or adapter.",
+   "Only small modes appear (640x480): bad cable or corrupted EDID."],
+  "hddlive-edid | less")
+
+T("gpu3d", "Screen and video", "Video card: 3D performance and artifacts (glmark2)", "5 min",
+  "The GPU drawing 3D scenes: looks for freezes, graphic artifacts and performance drops caused by temperature.",
+  ["Opens a window with several 3D scenes and shows a score at the end (glmark2 Score).",
+   "Watch the whole window: do not close it before it finishes. Keep psensor (the 'sensors' test) open to see the temperature."],
+  ["The scenes run smoothly, without blinking colored dots, stripes or broken textures.",
+   "The score depends on the model: compare with an identical computer. What matters is a clean picture and a stable temperature (below 85-90 C).",
+   "It does not freeze or close by itself."],
+  ["ARTIFACTS (dots, stripes, broken shapes, swapped colors) = faulty video memory or GPU.",
+   "Freeze, black screen or reboot during the test = overheating, weak power supply or faulty video card.",
+   "Score far below what is expected for the model = wrong driver or GPU throttled by heat."],
+  "bash -c 'glmark2-x11 2>/dev/null || glmark2'", gui=True, aviso="Heats up the video card.")
+
+T("gpu_info", "Screen and video", "Video card: driver and acceleration in use", "1 min",
+  "Which video card was detected and whether 3D acceleration is active.",
+  ["Shows the GPU model, the loaded driver and the OpenGL/Vulkan 'renderer'."],
+  ["The renderer names your GPU (Mesa Intel..., AMD..., NVIDIA...).",
+   "Driver in use listed under 'Kernel driver in use' (i915, amdgpu, nouveau, nvidia...)."],
+  ["Renderer 'llvmpipe' = NO 3D acceleration: the GPU driver did not load (try 'safe graphics' at boot or check dmesg).",
+   "No VGA card listed: GPU not detected (badly seated, disabled in the BIOS or burnt out)."],
+  "bash -c 'lspci -nnk | grep -A3 -iE \"vga|3d|display\"; echo; glxinfo -B 2>/dev/null | grep -iE \"renderer|vendor|version\"; echo; vulkaninfo --summary 2>/dev/null | grep -iE \"deviceName|driverName\"; echo; read -p \"Press ENTER to continue\"'")
+
+# ---------------- INPUT ----------------
+T("keyboard", "Input", "Keyboard: key by key and ghosting", "3 min",
+  "Every key of the keyboard, including the numeric keypad, and how many keys it accepts at the same time.",
+  ["Opens a keyboard drawn on the screen. Click the window and press ALL the keys, one by one.",
+   "YELLOW key = pressed now. GREEN = already tested. GRAY = never reached the computer.",
+   "Also test 3 or 4 keys at the same time (e.g. Ctrl+Shift+Alt+letter) and check the 'maximum at the same time'.",
+   "Volume, brightness and PrtSc keys may not reach the window (Xfce captures them): use sudo evtest for those. To leave: 'Quit' button."],
+  ["Every key the keyboard has turns green. Keys in the drawing that your keyboard does not have stay gray (normal).",
+   "The 'maximum at the same time' reaches 6 or more on an ordinary desktop keyboard (laptops and cheap keyboards may accept fewer)."],
+  ["Key that does NOT turn green: faulty key, dirt, liquid, loose flat cable (laptop).",
+   "Key that fires by itself or repeats several times (events without you pressing): bad contact.",
+   "Wrong letter on the screen = wrong layout (setxkbmap), not a hardware defect."],
+  "hddlive-kbtest", gui=True)
+
+T("mouse", "Input", "Mouse: buttons, wheel, trail and false click", "2 min",
+  "Left, middle, right and side buttons, the wheel, the sensor movement and a worn microswitch (false double-click).",
+  ["Click each button a few times; turn the wheel up and down; press the wheel and the side buttons.",
+   "Move the mouse in circles in the dark area: the trail shows sensor failures.",
+   "Make several quick, normal clicks with the left button."],
+  ["Each button turns green when pressed. The wheel counts turns up and down.",
+   "Continuous, smooth trail. Typical refresh rate: 125 Hz (ordinary), 500 to 1000 Hz (gaming mouse).",
+   "'FALSE double-click' stays at 0."],
+  ["False double-click above 0 with single clicks = worn microswitch (the mouse double-clicks by itself).",
+   "Trail with jumps, straight lines or the cursor 'flying': dirty sensor, bad surface or faulty sensor.",
+   "Wheel that sometimes counts the wrong direction: dirty wheel encoder."],
+  "hddlive-mousetest", gui=True)
+
+T("touchpad", "Input", "Touchpad and touch screen (events)", "2 min",
+  "Whether the touchpad or touch screen sends the right events (movement, click, scroll, gestures).",
+  ["The program prints each event. Move your finger, tap, click, scroll with two fingers and make a pinch gesture.",
+   "Ctrl+C ends it."],
+  ["POINTER_MOTION lines when moving, POINTER_BUTTON when clicking, POINTER_AXIS when scrolling, GESTURE_* on gestures.",
+   "The touchpad responds over its whole area, including the corners."],
+  ["No events: touchpad disabled (Fn key), loose flat cable or faulty controller.",
+   "Random events without touching: dirt, moisture or a swollen battery pushing the touchpad."],
+  "sudo libinput debug-events")
+
+# ---------------- AUDIO AND CAMERA ----------------
+T("speakers", "Audio and camera", "Speakers: left and right", "1 min",
+  "The speakers of the computer or laptop, left and right channels.",
+  ["Turn the volume up (pavucontrol if needed) and run the test: a voice says 'Front Left' and 'Front Right' on each side.",
+   "Ctrl+C ends it."],
+  ["The voice comes first only from the left side and then only from the right, clean, without hiss or crackling."],
+  ["Sound on one side only, distorted, crackling, or no sound at all (check that it is not muted: alsamixer or pavucontrol).",
+   "Sound in the headphones but not in the speakers: faulty connector/jack or jack switch."],
+  "speaker-test -c2 -t wav -l1")
+
+T("microphone", "Audio and camera", "Microphone: record and listen", "1 min",
+  "The microphone of the laptop, headset or webcam.",
+  ["The test records 5 seconds. Speak close to the microphone when 'recording' appears. Then it plays back what it recorded."],
+  ["You hear your own voice clearly, without loud noise."],
+  ["Complete silence: microphone muted, disabled in the BIOS/keyboard or faulty.",
+   "Strong hiss or very low volume: bad connector or damaged microphone."],
+  "bash -c 'hddlive-mic-test; echo; read -p \"Press ENTER to continue\"'")
+
+T("webcam", "Audio and camera", "Webcam", "2 min",
+  "The camera: picture, focus, resolutions and microphone.",
+  ["Opens guvcview with the camera picture. Move your hand in front of it, change the lighting and check the resolutions in the list."],
+  ["Sharp, fluid picture (~30 frames per second), correct colors, no bands."],
+  ["'No camera': disabled by key/BIOS, loose cable or faulty camera.",
+   "Dark, blurry, banded or freezing picture."],
+  "guvcview",
+  req=("ls /dev/video* >/dev/null 2>&1", "No camera detected (/dev/video*). The computer has no webcam or it is turned off."), gui=True)
+
+# ---------------- MOTHERBOARD AND FIRMWARE ----------------
+T("motherboard", "Motherboard and firmware", "Motherboard, BIOS, memory and PCIe (summary)", "2 min",
+  "Identifies the motherboard, the BIOS version, the memory modules, the PCIe slot speeds, the sensors and the CMOS battery.",
+  ["Read the output with the arrows/PageDown (Q quits). Check mainly: BIOS (version and date), memory (do all modules appear?), PCIe (LnkSta), RTC and the last part (kernel errors)."],
+  ["Correct manufacturer and model; every installed memory module appears, at the expected speed.",
+   "Video card slot with the expected width (e.g. x16) and speed (e.g. 8GT/s or 16GT/s).",
+   "RTC with the right date/time. Few or no errors at the end."],
+  ["A memory module is missing (badly seated or bad slot). PCIe slot negotiating x1 instead of x16 (dust, bad seating, damaged slot).",
+   "RTC at 2000/1970 or a wrong date at every power-on: weak CMOS battery (CR2032).",
+   "MCE, 'PCIe Bus Error', 'ata ... failed', 'I/O error' at the end."],
+  "bash -c 'hddlive-board-info | less'")
+
+T("fwts", "Motherboard and firmware", "Firmware: BIOS/ACPI/UEFI tests (fwts)", "5 min",
+  "The quality of the firmware: ACPI tables, UEFI, power handling and errors the BIOS causes in the system.",
+  ["Runs the tests in batch (non-interactive) and writes the result to results.log in the current folder.",
+   "Wait until it finishes; at the end there is a summary of failures and warnings."],
+  ["Most tests PASSED. Some warnings (WARNING) and low-severity failures are common on consumer boards."],
+  ["Many FAILED in ACPI/tables, or serious UEFI errors: faulty or outdated BIOS. Look for a newer BIOS version from the manufacturer."],
+  "bash -c 'cd /tmp && sudo fwts -b; echo; echo Full result in /tmp/results.log; read -p \"Press ENTER to continue\"'", aviso="It only reads the firmware; it changes nothing.")
+
+T("sensors", "Motherboard and firmware", "Sensors: temperatures, fans and voltages", "2 min",
+  "Temperatures (CPU, board, disks), fan speeds and the voltages the board can read.",
+  ["Opens psensor. Leave it open and watch the values; click Sensor Preferences if you want alerts.",
+   "In the background run the CPU test to see the values rise."],
+  ["Idle CPU between 30 and 55 C (laptop up to ~65 C). Fans spinning above 0.",
+   "Voltages: +12 V between 11.4 and 12.6 V; +5 V between 4.75 and 5.25 V; +3.3 V between 3.14 and 3.46 V (when the board exposes them)."],
+  ["CPU above 70-80 C when idle: loose cooler, dry thermal paste or stopped fan.",
+   "Fan at 0 RPM under load.",
+   "Voltages out of range: power supply or motherboard (see the power supply test)."],
+  "psensor", gui=True)
+
+T("kernel_errors", "Motherboard and firmware", "Hardware errors recorded by the system (dmesg)", "1 min",
+  "What the kernel has logged since boot: disk, PCIe, USB, memory and temperature errors.",
+  ["Read the list (arrows, Q quits). Look for the words: error, fail, I/O, MCE, AER, ata, thermal."],
+  ["Few warnings, almost all about firmware, Bluetooth or missing drivers (harmless)."],
+  ["'I/O error', 'ata...failed', 'exception Emask', 'critical medium error': faulty disk or SATA cable (clone it now).",
+   "'Machine check' / 'MCE' / 'EDAC': memory or CPU error.",
+   "'PCIe Bus Error', 'AER': slot, riser or badly seated card.",
+   "Repeated 'USB disconnect': unstable cable, port or power supply.",
+   "'thermal', 'throttled': overheating."],
+  "bash -c 'sudo dmesg -T -l err,warn | less'")
+
+# ---------------- CPU, MEMORY AND POWER SUPPLY ----------------
+T("cpu", "CPU, memory and power supply", "CPU: stress with temperature", "2 min",
+  "The processor and the cooler at full load: temperature, stability and throttling.",
+  ["The test uses every core for 120 s and shows the temperature every 5 s. Do not use the computer during the test."],
+  ["The temperature rises and STABILIZES (desktop: up to ~80 C; laptop: up to ~90 C). It ends by itself, without powering off."],
+  ["Goes past 95-100 C quickly: loose cooler, dry thermal paste, dust or stopped fan.",
+   "The computer powers off or reboots: overheating, weak power supply or motherboard VRM.",
+   "Frequency dropping sharply (s-tui shows it): thermal throttling."],
+  "bash -c 'stress-ng --cpu 0 --timeout 120s --metrics-brief & P=$!; while kill -0 $P 2>/dev/null; do sensors 2>/dev/null | grep -iE \"core 0|package|tctl|tdie|cpu\" | head -2; sleep 5; done; wait; echo; read -p \"Press ENTER to continue\"'", aviso="Heats up the computer.")
+
+T("ram_quick", "CPU, memory and power supply", "RAM: quick test (memtester)", "5 min",
+  "Part of the free memory, looking for flipped bits.",
+  ["Tests 1/4 of the available memory (the live system occupies part of the RAM, so it cannot test everything).",
+   "For a COMPLETE test use the 'Test memory' entry (memtest86+) in the boot menu."],
+  ["Every line ends with 'ok' and the last one is 'Done'. No FAILURE line."],
+  ["Any FAILURE: bad or unstable module. Test one module at a time and in another slot to find which one.",
+   "Freeze or reboot during the test: memory, power supply or motherboard."],
+  "bash -c 'sudo memtester $(awk \"/MemAvailable/{print int(\\$2/1024/4)}\" /proc/meminfo)M 1; echo; read -p \"Press ENTER to continue\"'")
+
+T("ram_stress", "CPU, memory and power supply", "RAM: stress (stressapptest)", "2 min",
+  "Memory and CPU together under load, with data verification (heavier than memtester).",
+  ["Runs for 120 s using 1 GB of memory."],
+  ["At the end: 'Status: PASS - please verify no corrected errors'."],
+  ["'Status: FAIL' or 'miscompare': faulty memory or instability (power supply, overclock, XMP/DOCP).",
+   "Reboot during the test."],
+  "bash -c 'stressapptest -s 120 -M 1024; echo; read -p \"Press ENTER to continue\"'", aviso="Heats up the computer.")
+
+T("psu", "CPU, memory and power supply", "Power supply: stress", "10 min",
+  "INDIRECT signs of a weak supply: voltage drops under load, reboots and errors that appear only when the PC is loaded.",
+  ["Save your work. The test puts CPU, memory and (with a display) GPU at full load for 10 minutes and writes a sheet and a report.",
+   "Keep psensor open next to it to watch the voltages live. For the log to survive a power-off, run it from a terminal writing to a USB stick: sudo hddlive-psu-stress -t 10 -o /media/xubuntu/USBSTICK/psu"],
+  ["In the report: +12 V, +5 V and +3.3 V within +-5 % and no large drop under load; no new kernel error messages; result 'No sign of a problem'.",
+   "This does NOT prove the supply is good: only that it did not fail at this load."],
+  ["The PC powers off or reboots during the test: weak supply, overheating or motherboard.",
+   "'SUSPICIOUS' report: voltage outside +-5 %, memory/PCIe errors or a voltage drop under load.",
+   "Confirm with a multimeter, a PSU tester or by swapping in a good supply."],
+  "bash -c 'sudo hddlive-psu-stress -t 10; echo; read -p \"Press ENTER to continue\"'", aviso="Gets very hot and may power the PC off if the supply is weak.")
+
+# ---------------- STORAGE AND PORTS ----------------
+T("smart", "Storage and ports", "Disks: SMART health of all of them (summary)", "1 min",
+  "The health of each connected HDD, SSD and NVMe: bad sectors, temperature and wear.",
+  ["Shows, for each disk, the overall SMART result and the main attributes."],
+  ["Result 'PASSED' (or 'OK'). Reallocated_Sector_Ct = 0, Current_Pending_Sector = 0, Offline_Uncorrectable = 0, UDMA_CRC_Error_Count = 0.",
+   "Temperature below ~50 C. NVMe: low Percentage Used and Media and Data Integrity Errors = 0."],
+  ["'FAILED': the disk is failing, CLONE it now.",
+   "Reallocated or pending sectors above 0 (and growing): degrading surface.",
+   "UDMA_CRC_Error_Count growing: bad SATA cable.",
+   "Disk that does not even appear: cable, power supply or dead disk."],
+  "bash -c 'for d in $(lsblk -dno NAME,TYPE | awk \"\\$2==\\\"disk\\\"{print \\$1}\"); do echo \"=========== /dev/$d\"; sudo smartctl -H -A -i /dev/$d 2>/dev/null | grep -iE \"model|serial|capacity|overall|health|reallocated|pending|uncorrect|crc|temperature|percentage used|media and data|power_on|available spare\"; done; echo; read -p \"Press ENTER to continue\"'")
+
+T("usb", "Storage and ports", "USB: stick, external disk or card", "2 min",
+  "The USB port and the device: negotiated speed, read speed and errors. Read only, it does not change the device.",
+  ["Plug in the USB stick, external disk or card. The test lists the USB storage devices and measures reads at the start, middle and end.",
+   "Test each USB port of the computer with the same device (change ports and repeat)."],
+  ["A USB 3 port shows 5000 Mbps (blue/SS); USB 2 shows 480 Mbps.",
+   "Ordinary USB stick reads: 15 to 40 MB/s on USB 2; 60 MB/s or more on USB 3. Similar speed at the start, middle and end."],
+  ["Very slow (below 5 MB/s) or a big difference between start and end: bad, fake or partly degraded stick.",
+   "USB 3 device always at 480 Mbps on every port: USB 2-only cable/port.",
+   "'USB disconnect' / reset in the messages: unstable port, cable or device."],
+  "bash -c 'hddlive-usbtest; echo; read -p \"Press ENTER to continue\"'",
+  req=("lsblk -dno TRAN 2>/dev/null | grep -qx usb", "No USB storage device connected. Plug in a USB stick, external disk or card and pick the test again."))
+
+T("optical", "Storage and ports", "CD / DVD: drive and media", "2 min",
+  "The optical drive and the media inside it.",
+  ["Insert a CD or DVD (preferably a known-good one). The test shows the media type and reads the track list.",
+   "For a quality scan (C1/C2, PI/PO errors) open QpxTool in the 11-CD-DVD-and-Media folder."],
+  ["The drive and the media are recognized (type, capacity) and the tracks appear without errors."],
+  ["Drive does not appear: cable/power or dead drive.",
+   "Recognizes the disc but does not read it: dirty or weak lens; try another good disc.",
+   "Many errors only on recorded media: bad media, not the drive."],
+  "bash -c 'dvd+rw-mediainfo /dev/sr0; echo; cdparanoia -Q 2>&1 | head -30; echo; read -p \"Press ENTER to continue\"'",
+  req=("ls /dev/sr* >/dev/null 2>&1", "No CD/DVD drive detected (/dev/sr0). The computer has no drive or it is disconnected."))
+
+# ---------------- POWER AND NETWORK ----------------
+T("battery", "Power and network", "Battery: health and capacity (laptop)", "1 min",
+  "How much of the original capacity the battery still has and whether it charges.",
+  ["Shows charge, state (charging/discharging), design and current capacity, cycles and technology. Test with and without the charger."],
+  ["'capacity' (health) above 80 %: good battery. Between 60 and 80 %: worn. The state changes when you connect/disconnect the charger."],
+  ["Capacity below 60 %, or powers off when unplugged: battery is finished.",
+   "Does not charge with a good charger: battery, connector or charging circuit.",
+   "Swollen battery: STOP using it and replace it, it is dangerous."],
+  "bash -c 'upower -d | grep -E \"model|vendor|state|percentage|energy|capacity|technology|cycle\"; echo; sudo tlp-stat -b 2>/dev/null | head -40; echo; read -p \"Press ENTER to continue\"'",
+  req=("ls /sys/class/power_supply/BAT* >/dev/null 2>&1", "No battery detected: this is a desktop, or the battery is disconnected/too discharged."))
+
+T("network", "Power and network", "Network: cable and Wi-Fi", "2 min",
+  "The network cards: negotiated cable speed and available Wi-Fi cards.",
+  ["For the wired port, connect the network cable first. For Wi-Fi, the test lists the networks the card can see."],
+  ["Cable: 'Link detected: yes' and 'Speed: 1000Mb/s' (or 2500/10000 on newer cards).",
+   "Wi-Fi: the card appears in 'iw dev' and the list shows the nearby networks, with signal."],
+  ["Cable at 10 or 100 Mb/s on a gigabit card: bad cable (broken pairs), connector or switch port.",
+   "'Link detected: no' with a good cable: faulty card or port.",
+   "Wi-Fi: no card/network listed: card disabled (key/BIOS/rfkill) or loose antenna."],
+  "bash -c 'ip -br link; echo; for i in $(ls /sys/class/net | grep -v ^lo); do echo \"== $i\"; sudo ethtool $i 2>/dev/null | grep -E \"Speed|Duplex|Link detected\"; done; echo; iw dev 2>/dev/null; nmcli -f SSID,SIGNAL,SECURITY dev wifi 2>/dev/null | head -12; echo; read -p \"Press ENTER to continue\"'")
+
+T("bluetooth", "Power and network", "Bluetooth", "1 min",
+  "The Bluetooth adapter.",
+  ["Shows the rfkill state and the adapter data."],
+  ["A controller is listed, with 'Powered: yes' (if it is 'no': bluetoothctl power on)."],
+  ["'No default controller': no adapter or it is turned off.",
+   "rfkill 'Hard blocked: yes': physical switch or Fn key; 'Soft blocked: yes': rfkill unblock bluetooth."],
+  "bash -c 'rfkill list; echo; bluetoothctl show 2>&1 | head -20; echo; read -p \"Press ENTER to continue\"'")
+
+BY_ID = {t["id"]: t for t in TESTS}
+PRESETS = {
+    "quick": ["screen", "keyboard", "mouse", "usb", "smart", "motherboard", "kernel_errors", "ram_quick"],
+    "laptop": ["screen", "keyboard", "mouse", "touchpad", "speakers", "microphone", "webcam", "battery", "network", "bluetooth", "usb", "smart", "motherboard", "kernel_errors"],
+    "full": [t["id"] for t in TESTS],
+}
+RESULT = {"ok": "OK - worked as expected", "warning": "WARNING - something odd", "defect": "DEFECT - failed", "skipped": "NOT TESTED / hardware missing"}
+STATUS = {}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+def card_text(t):
+    w = min(shutil.get_terminal_size((80, 24)).columns - 10, 100)
+
+    def blk(titulo, itens, bullet):
+        out = [titulo]
+        for i, s in enumerate(itens, 1):
+            b = ("%d. " % i) if bullet == "n" else "- "
+            out += textwrap.wrap(s, w - 2, initial_indent="  " + b, subsequent_indent="  " + " " * len(b)) or [""]
+        return out
+
+    L = ["TEST: " + t["titulo"], "Group: %s    Time: ~%s" % (t["grupo"], t["tempo"]), ""]
+    if t["aviso"]:
+        L += textwrap.wrap("WARNING: " + t["aviso"], w) + [""]
+    L += ["WHAT THIS TEST CHECKS"] + ["  " + x for x in textwrap.wrap(t["oque"], w - 2)] + [""]
+    L += blk("HOW TO DO IT", t["passos"], "n") + [""]
+    L += blk("WHAT TO EXPECT (NORMAL RESULT)", t["normal"], "-") + [""]
+    L += blk("SIGNS OF A DEFECT (BAD RESULT)", t["defeito"], "-") + [""]
+    L += ["COMMAND: " + (t["cmd"] if len(t["cmd"]) < 70 else t["cmd"][:67] + "...")]
+    return "\n".join(L)
+
+
+class Whip:
+    def __init__(self):
+        self.name = "whiptail"
+
+    def _size(self):
+        c = shutil.get_terminal_size((80, 24))
+        return max(c.lines - 2, 18), max(c.columns - 4, 64)
+
+    def _run(self, args):
+        p = subprocess.run(["whiptail", "--backtitle", "HDDLive - hardware test assistant"] + args, stderr=subprocess.PIPE, text=True)
+        return p.returncode, p.stderr.strip()
+
+    def text(self, title, text, ok="Continue"):
+        h, w = self._size()
+        lines = sum(max(1, len(textwrap.wrap(l, w - 6)) if l.strip() else 1) for l in text.split("\n"))
+        if lines <= h - 6:                       # fits on the screen: normal box (ENTER closes it)
+            self._run(["--title", title, "--ok-button", ok, "--msgbox", text, str(min(h, lines + 6)), str(w)])
+            return
+        # long text: pager in the terminal itself (whiptail's --textbox does not close with ENTER)
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write(title.upper() + "\n" + "=" * min(len(title), 70) + "\n\n" + text + "\n")
+        try:
+            os.system("clear")
+            if shutil.which("less"):
+                # -e: quits when the user moves past the end (ENTER/Space at the end = continue); q quits anywhere
+                subprocess.run(["less", "-R", "-e", "-P", "Arrows/PgDn scroll   |   ENTER or q = %s" % ok.lower(), f.name])
+            else:
+                print(open(f.name).read())
+                input("[ENTER to %s] " % ok.lower())
+        finally:
+            os.unlink(f.name)
+
+    def checklist(self, title, text, items):
+        h, w = self._size()
+        lh = h - 9
+        args = ["--title", title, "--separate-output", "--notags", "--ok-button", "Start", "--cancel-button", "Quit", "--checklist", text, str(h), str(w), str(lh)]
+        for tag, label, on in items:
+            args += [tag, label, "ON" if on else "OFF"]
+        rc, out = self._run(args)
+        return None if rc != 0 else [x for x in out.splitlines() if x]
+
+    def menu(self, title, text, items, cancel="Quit"):
+        h, w = self._size()
+        args = ["--title", title, "--cancel-button", cancel, "--menu", text, str(min(h, 8 + len(items) + 3)), str(w), str(len(items))]
+        for tag, label in items:
+            args += [tag, label]
+        rc, out = self._run(args)
+        return None if rc != 0 else out
+
+    def input(self, title, text, default=""):
+        h, w = self._size()
+        rc, out = self._run(["--title", title, "--inputbox", text, "10", str(w), default])
+        return "" if rc != 0 else out
+
+
+class Plain:
+    def __init__(self):
+        self.name = "text"
+
+    def text(self, title, text, ok="Continue"):
+        os.system("clear")
+        print("=" * 78 + "\n" + title + "\n" + "=" * 78)
+        print(text)
+        input("\n[ENTER to %s] " % ok.lower())
+
+    def checklist(self, title, text, items):
+        os.system("clear")
+        print(title + "\n" + text + "\n")
+        for n, (tag, label, on) in enumerate(items, 1):
+            print(" %2d) [%s] %s" % (n, "x" if on else " ", label))
+        print("\nType the numbers separated by spaces (e.g. 1 3 5), 'all', ENTER to keep the marked ones, or 'quit'.")
+        r = input("> ").strip().lower()
+        if r in ("quit", "q"):
+            return None
+        if r in ("all", "a"):
+            return [i[0] for i in items]
+        if r == "":
+            return [i[0] for i in items if i[2]]
+        sel = []
+        for x in r.replace(",", " ").split():
+            if x.isdigit() and 1 <= int(x) <= len(items):
+                sel.append(items[int(x) - 1][0])
+        return sel
+
+    def menu(self, title, text, items, cancel="Quit"):
+        print("\n" + title + "\n" + text)
+        for n, (tag, label) in enumerate(items, 1):
+            print(" %d) %s" % (n, label))
+        r = input("> ").strip()
+        return items[int(r) - 1][0] if r.isdigit() and 1 <= int(r) <= len(items) else None
+
+    def input(self, title, text, default=""):
+        return input(text + " ") or default
+
+
+def run_cmd(cmd):
+    os.system("clear")
+    print("== Running: %s\n== (Ctrl+C stops the test and returns to the assistant)\n" % (cmd if len(cmd) < 100 else cmd[:97] + "..."))
+    sys.stdout.flush()
+    try:
+        p = subprocess.Popen(["bash", "-c", cmd], preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        old = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        try:
+            rc = p.wait()
+        finally:
+            signal.signal(signal.SIGINT, old)
+        return rc
+    except Exception as e:
+        print("Could not run it: %s" % e)
+        return -1
+
+
+def machine_info():
+    def rd(n):
+        try:
+            return open("/sys/class/dmi/id/" + n).read().strip()
+        except Exception:
+            return "?"
+    return "%s %s (board %s, BIOS %s dated %s)" % (rd("sys_vendor"), rd("product_name"), rd("board_name"), rd("bios_version"), rd("bios_date"))
+
+
+def make_report():
+    now = datetime.datetime.now()
+    L = ["HARDWARE TEST REPORT - HDDLive", now.strftime("Date: %Y-%m-%d %H:%M"), "Machine: " + machine_info(), ""]
+    cnt = {k: 0 for k in RESULT}
+    for t in TESTS:
+        if t["id"] in STATUS:
+            st, note = STATUS[t["id"]]
+            cnt[st] += 1
+            L.append("[%-8s] %s%s" % (st.upper(), t["titulo"], ("  -> " + note) if note else ""))
+    L += ["", "Summary: %d OK, %d warning, %d defect, %d not tested." % (cnt["ok"], cnt["warning"], cnt["defect"], cnt["skipped"])]
+    return "\n".join(L), now
+
+
+def main():
+    a = sys.argv[1:]
+    if "-h" in a or "--help" in a:
+        for l in open(__file__, encoding="utf8").read().splitlines()[1:]:
+            if not l.startswith("#"):
+                break
+            print(l[2:])
+        return 0
+    if "--list" in a:
+        for t in TESTS:
+            print("%-13s %-24s %s (%s)" % (t["id"], t["grupo"], t["titulo"], t["tempo"]))
+        return 0
+    if "--card" in a:
+        i = a.index("--card")
+        tid = a[i + 1] if len(a) > i + 1 else ""
+        if tid not in BY_ID:
+            print("unknown test. Use --list.")
+            return 1
+        print(card_text(BY_ID[tid]))
+        return 0
+    if "--check" in a:
+        bad = 0
+        for t in TESTS:
+            ok = bool(t["passos"] and t["normal"] and t["defeito"] and t["oque"] and t["cmd"])
+            print("%-13s %s (%d steps, %d expected, %d signs of a defect)" % (t["id"], "ok" if ok else "INCOMPLETE", len(t["passos"]), len(t["normal"]), len(t["defeito"])))
+            bad += 0 if ok else 1
+        want = ["hddlive-screentest", "hddlive-edid", "hddlive-kbtest", "hddlive-mousetest", "hddlive-usbtest", "hddlive-psu-stress", "hddlive-board-info",
+                "hddlive-mic-test", "guvcview", "psensor", ("glmark2-x11", "glmark2"), "memtester", "stressapptest", "stress-ng", "fwts", "smartctl", "upower",
+                "dvd+rw-mediainfo", "cdparanoia", "ethtool", "iw", "nmcli", "bluetoothctl", "rfkill", "speaker-test", "libinput", "sensors", "whiptail", "less"]
+        miss = [p if isinstance(p, str) else "/".join(p) for p in want if not any(shutil.which(x) for x in ((p,) if isinstance(p, str) else p))]
+        print("missing programs: %s" % (", ".join(miss) or "none"))
+        return 1 if bad or miss else 0
+
+    ui = Plain() if ("--text" in a or not shutil.which("whiptail") or not sys.stdin.isatty()) else Whip()
+    if not sys.stdin.isatty() and "--text" not in a:
+        print("This assistant needs an interactive terminal.")
+        return 1
+
+    ui.text("Welcome", "HARDWARE TEST ASSISTANT\n\n"
+            "You mark the tests in a list. For each one I show HOW to test,\n"
+            "WHAT TO EXPECT and the SIGNS of a defect; then I run the test and\n"
+            "you mark the result. At the end I write a report.\n\n"
+            "Notes: nothing is written to the disks. Stress tests heat up the PC\n"
+            "and, with a weak power supply, may power it off. Save your work.\n\n"
+            "Keys: arrows, SPACE marks, TAB changes button, ENTER confirms.", "Start")
+
+    preset = "quick" if "--quick" in a else None
+    if preset is None:
+        preset = ui.menu("Routine", "How do you want to start?", [
+            ("choose", "Pick the tests myself from the list"),
+            ("quick", "QUICK bench routine (screen, keyboard, mouse, USB, disks, motherboard, errors, RAM)"),
+            ("laptop", "LAPTOP routine (includes touchpad, audio, webcam, battery, network, Bluetooth)"),
+            ("full", "ALL the tests (includes CPU, memory and power supply stress)")])
+        if preset is None:
+            return 0
+    marcados = set(PRESETS.get(preset, []))
+    curto = {"Screen and video": "Screen", "Input": "Input", "Audio and camera": "Audio", "Motherboard and firmware": "Board",
+             "CPU, memory and power supply": "CPU/RAM", "Storage and ports": "Disk/USB", "Power and network": "Power/Net"}
+    items = [(t["id"], "%-9s %-6s %s" % (curto.get(t["grupo"], t["grupo"][:9]), t["tempo"].replace(" ", ""), t["titulo"]), t["id"] in marcados) for t in TESTS]
+    sel = ui.checklist("Pick the tests", "SPACE marks/unmarks. The tests run in the order of the list.", items)
+    if not sel:
+        return 0
+    todo = [t for t in TESTS if t["id"] in sel]
+
+    for n, t in enumerate(todo, 1):
+        ui.text("Test %d of %d" % (n, len(todo)), card_text(t), "Continue")
+        miss = None
+        if t["req"] and subprocess.call(["bash", "-c", t["req"][0]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            miss = t["req"][1]
+        if t["gui"] and not os.environ.get("DISPLAY"):
+            miss = "This test opens a window and there is no graphical environment (DISPLAY) in this session."
+        if miss:
+            ui.text("Cannot test now", miss + "\n\nThe test will be marked as NOT TESTED.", "Continue")
+            STATUS[t["id"]] = ("skipped", miss[:80])
+            continue
+        act = ui.menu("Test %d of %d" % (n, len(todo)), t["titulo"], [("run", "Run this test now"), ("skip", "Skip this test"), ("stop", "End the assistant and see the report")], "End")
+        if act in (None, "stop"):
+            break
+        if act == "skip":
+            STATUS[t["id"]] = ("skipped", "skipped by the user")
+            continue
+        run_cmd(t["cmd"])
+        res = ui.menu("Result", "How did the test go?\n(Compare with 'WHAT TO EXPECT' and 'SIGNS OF A DEFECT')", [
+            ("ok", RESULT["ok"]), ("warning", RESULT["warning"]), ("defect", RESULT["defect"]), ("skipped", RESULT["skipped"]), ("repeat", "Repeat the test")], "Skip")
+        while res == "repeat":
+            run_cmd(t["cmd"])
+            res = ui.menu("Result", "How did the test go?", [("ok", RESULT["ok"]), ("warning", RESULT["warning"]), ("defect", RESULT["defect"]), ("skipped", RESULT["skipped"]), ("repeat", "Repeat the test")], "Skip")
+        res = res or "skipped"
+        note = ui.input("Note", "Write down what you saw (optional, ENTER to skip):") if res in ("warning", "defect") else ""
+        STATUS[t["id"]] = (res, note)
+
+    if STATUS:
+        rep, now = make_report()
+        path = os.path.join(os.path.expanduser("~"), "hardware-test-report-" + now.strftime("%Y%m%d-%H%M%S") + ".txt")
+        try:
+            open(path, "w").write(rep + "\n")
+            tail = "\n\nReport written to:\n  %s\n(The live system is disposable: copy this file to a USB stick before powering off.)" % path
+        except Exception as e:
+            tail = "\n\nCould not write the report: %s" % e
+        ui.text("Final report", rep + tail, "Finish")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

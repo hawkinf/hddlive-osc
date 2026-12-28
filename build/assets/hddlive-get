@@ -1,0 +1,91 @@
+#!/bin/bash
+# hddlive-get - downloads and prepares, ON DEMAND (needs internet), test programs that do not ship inside the ISO
+# (license and version belong to the vendor): mprime (Prime95), OCCT and FurMark.
+#   hddlive-get --list              shows what can be downloaded
+#   hddlive-get mprime|occt|furmark downloads and prepares it (only if not downloaded yet) and tells how to run it
+#   hddlive-get run mprime|occt|furmark   downloads it if needed and runs it
+# Everything goes to ~/extras (RAM in the live system: gone when you power off; use -d FOLDER to keep it on a USB stick/disk).
+# You decide: before downloading, the program shows the vendor notice and asks you to type YES. HDDLIVE_GET_YES=1 skips the question (scripts only).
+set -u
+D="${HDDLIVE_EXTRAS:-$HOME/extras}"
+UA="Mozilla/5.0 (X11; Linux x86_64) hddlive-get"
+if [ "${1:-}" = "-d" ] && [ -n "${2:-}" ]; then D="$2"; shift 2; fi
+
+net_ok() { curl -fsS -m 10 -o /dev/null -A "$UA" https://github.com 2>/dev/null; }
+confirm() {  # confirm <notice>
+  [ "${HDDLIVE_GET_YES:-}" = 1 ] && return 0
+  echo; echo "$1"; echo
+  read -r -p "Type YES to download and use it under the vendor's terms: " r
+  case "${r,,}" in yes|y) return 0;; *) echo "cancelled."; return 1;; esac
+}
+find_exe() {  # find_exe <folder> <pattern>
+  find "$1" -maxdepth 4 -type f -perm -u+x -iname "$2" 2>/dev/null | head -n 1
+}
+unpack_any() {  # unpack_any <file> <destination>
+  local f="$1" out="$2"; mkdir -p "$out"
+  case "$(file -b "$f")" in
+    *"Zip archive"*) unzip -oq "$f" -d "$out";;
+    *gzip*|*"tar archive"*|*bzip2*|*XZ*) tar xf "$f" -C "$out";;
+    *7-zip*) { command -v 7z >/dev/null && 7z x -y -o"$out" "$f" >/dev/null; } || { command -v 7zr >/dev/null && 7zr x -y -o"$out" "$f" >/dev/null; } || { echo "7z is missing (sudo apt install p7zip-full)"; return 1; };;
+    *ELF*) cp "$f" "$out/"; chmod +x "$out/$(basename "$f")";;
+    *) echo "unknown format: $(file -b "$f")"; return 1;;
+  esac
+}
+
+# ---------------- mprime / Prime95 ----------------
+fetch_mprime() {
+  EXE=$(find_exe "$D/mprime" mprime); [ -n "$EXE" ] && return 0
+  net_ok || { echo "No internet."; return 1; }
+  confirm "MPRIME / PRIME95 (George Woltman, GIMPS project, mersenne.org): free CPU and memory stability test. Check its license on the website and in the readme.txt that comes with it." || return 1
+  mkdir -p "$D/mprime"
+  local url; url=$(curl -fsSL -m 30 -A "$UA" https://www.mersenne.org/download/ | grep -oE 'https?://[^"'"'"' <>]*linux64\.tar\.gz' | head -n 1)
+  [ -n "$url" ] || { echo "Could not find the mprime link on mersenne.org."; return 1; }
+  echo "Downloading $url ..."; curl -fL --retry 3 -A "$UA" -o "$D/mprime/mprime.tar.gz" "$url" || return 1
+  tar xzf "$D/mprime/mprime.tar.gz" -C "$D/mprime" && rm -f "$D/mprime/mprime.tar.gz"
+  EXE=$(find_exe "$D/mprime" mprime); [ -n "$EXE" ] || { echo "mprime not found after unpacking."; return 1; }
+}
+run_mprime() { cd "$(dirname "$EXE")" && exec "$EXE" -t; }
+info_mprime() { echo "mprime: $EXE"; echo "Run the stress test:  cd $(dirname "$EXE") && ./mprime -t     (Ctrl+C stops)"; echo "Watch the temperatures in psensor. 'Hardware failure detected' errors = unstable CPU, memory, power supply or cooling."; }
+
+# ---------------- OCCT ----------------
+fetch_occt() {
+  EXE=$(find_exe "$D/occt" '*occt*'); [ -n "$EXE" ] && return 0
+  net_ok || { echo "No internet."; return 1; }
+  confirm "OCCT (OCBASE): stability test (CPU, memory, GPU, power supply). Personal edition. Check on ocbase.com whether your use (including professional use) is allowed by the license." || return 1
+  mkdir -p "$D/occt"; ( cd "$D/occt" && curl -fL -J -O --retry 3 -A "$UA" "https://www.ocbase.com/download-bin/edition:Personal/os:Linux" ) || return 1
+  local f; f=$(ls -t "$D/occt" | head -n 1); f="$D/occt/$f"
+  case "$(file -b "$f")" in *ELF*) chmod +x "$f"; EXE="$f";; *) unpack_any "$f" "$D/occt/x" || return 1; EXE=$(find_exe "$D/occt" '*occt*');; esac
+  [ -n "${EXE:-}" ] || { echo "OCCT was downloaded to $D/occt, but the executable was not found."; return 1; }
+}
+run_occt() { exec "$EXE"; }
+info_occt() { echo "OCCT: $EXE"; echo "Open:  $EXE     (graphical window; pick the CPU, memory, 3D or power supply 'Power' test)"; }
+
+# ---------------- FurMark 2 ----------------
+fetch_furmark() {
+  EXE=$(find_exe "$D/furmark" 'furmark*'); [ -n "$EXE" ] && return 0
+  net_ok || { echo "No internet."; return 1; }
+  confirm "FURMARK 2 (Geeks3D / GPUmagick): video card stress test. Check the terms on geeks3d.com/furmark. It makes the video card VERY hot." || return 1
+  mkdir -p "$D/furmark"
+  local id; id=$(curl -fsSL -m 30 -A "$UA" https://geeks3d.com/furmark/downloads/ | tr '\n' ' ' | grep -oE '/dl/show/[0-9]+" target="_blank"[^>]*>[^<]*linux64' | head -n 1 | grep -oE '[0-9]+' | head -n 1)
+  [ -n "$id" ] || { echo "Could not find FurMark Linux x86_64 on geeks3d.com."; return 1; }
+  echo "Downloading FurMark (id $id) ..."; curl -fL --retry 3 -A "$UA" -o "$D/furmark/furmark.7z" "https://geeks3d.com/dl/get/$id" || return 1
+  unpack_any "$D/furmark/furmark.7z" "$D/furmark" || return 1; rm -f "$D/furmark/furmark.7z"
+  EXE=$(find_exe "$D/furmark" 'furmark*'); [ -n "$EXE" ] || { echo "FurMark was downloaded to $D/furmark, but the executable was not found."; return 1; }
+}
+run_furmark() { cd "$(dirname "$EXE")" && exec "$EXE"; }
+info_furmark() { echo "FurMark: $EXE"; echo "Open:  cd $(dirname "$EXE") && ./$(basename "$EXE")     (see also ./$(basename "$EXE") --help)"; echo "Keep an eye on the video card temperature (nvtop / psensor): above 90 C stop the test."; }
+
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+  ""|-h|--help) usage; exit 0;;
+  --list) echo "mprime   Prime95/mprime: CPU and memory stress (~10 MB)"; echo "occt     OCCT: CPU, memory, 3D and power supply, with a window (~190 MB)"; echo "furmark  FurMark 2: video card stress (~20 MB)"; exit 0;;
+  run) shift; N="${1:-}"; MODE=run;;
+  *) N="$1"; MODE=get;;
+esac
+case "$N" in
+  mprime|occt|furmark)
+    "fetch_$N" || exit 1
+    if [ "$MODE" = run ]; then "run_$N"; else "info_$N"; fi;;
+  *) echo "unknown program: $N. Use --list."; exit 1;;
+esac

@@ -69,7 +69,7 @@ Environment variables:
 | `ACCEPT_UFS_EULA` | unset | Must be `yes` for step 11 to run (see [step 11](#step-notes)). |
 | `ONLY` | unset | Step 08 only: space-separated list of item names (for example `ONLY="partclone gparted"`) to rebuild only those. |
 | `REPACK_ONLY` | unset | Step 05 only: `1` skips cleanup and squashfs and only regenerates the boot menus, `md5sum.txt` and the ISO. |
-| `SKIP11`, `STRIP`, `ONLY_LIGHT` | unset | Used by `14-both-finish.sh` (see [section 5](#5-the-pipeline)). |
+| `WITH_PROPRIETARY_AI` | `no` | Step 02b only: `yes` also downloads Claude Desktop, Claude Code, ChatGPT and Grok Build. Their vendors do not allow redistribution, so an image that contains them is for your own use. |
 | `USBMODE`, `ENTRY_DOWN` | unset | Used by `07-test.py` (see [section 10](#10-testing-with-qemu)). |
 
 Layout created under `$BUILD_ROOT`:
@@ -111,7 +111,7 @@ Notes:
 - Make sure the scripts have **LF** line endings (see [pitfalls](#9-pitfalls-and-lessons-learned)) and are readable by root.
 - Run long steps under `nohup`/`tmux`; for example `nohup bash build/08-newer.sh > logs/08.out 2>&1 &`.
 - Step 01 refuses to run if `iso-src/` or `rootfs/` is not empty. To start over, remove `rootfs/` and `iso-src/` yourself (the chroot mounts are private and already gone, so a plain `rm -rf` is safe, but double-check the path first).
-- The result is `$BUILD_ROOT/out/hddlive-osc-24.04.5-amd64.iso` plus a `.sha256` file next to it. The file name comes from `NEW_ISO_NAME` in `00-common.sh`.
+- The result is `$BUILD_ROOT/out/hddlive-2.5.0-EN-amd64.iso` plus a `.sha256` file next to it. The file name comes from `NEW_ISO_NAME` in `00-common.sh`.
 
 ## 5. The pipeline
 
@@ -127,7 +127,8 @@ Run the steps in this order. Each script sources `00-common.sh` (variables, `log
 | 10 autopsy (optional) | `10-autopsy.sh` runs `chroot/28-autopsy.sh` | Installs Java 17, rebuilds Sleuth Kit 4.15.0 with Java bindings and installs Autopsy 4.23.1 (about 1.2 GB more). Run it after 08 and before 04/05. Downloads the Autopsy zip itself if it is not in `dl/autopsy/`. |
 | 04 configure | `04-configure.sh` runs `chroot/25-extras.sh` then `chroot/20-config.sh` | `25-extras.sh`: extra apt packages, removes LibreOffice and the Portuguese language packs (English-only image), installs DMDE (stable 4.4.4 and 4.5.0 beta GTK3, **without a license**), Double Commander, R-Linux, TestDisk/PhotoRec 7.2, compiles smartmontools 7.5, writes the seven text guides in `/usr/share/hddlive/cheatsheets/` and `hddlive-selftest`. `20-config.sh`: Desktop in nine folders, udev rule that disables automounting, power/screen-saver settings that never suspend, theme, README, trusted-launcher autostart, wallpaper (if provided). Shortcuts for programs that are not installed are silently omitted. |
 | 05 pack | `05-pack.sh` (+ `06-bootmenus.sh`, `chroot/30-cleanup.sh`) | Final cleanup in the chroot, copies kernel and initrd to the ISO tree, builds the single squashfs, writes the manifest, generates the GRUB menus, creates `md5sum.txt` and the hybrid ISO. Details in [section 7](#7-how-the-iso-is-assembled). |
-| finish helper | `14-both-finish.sh` | For an already-installed rootfs (01, 03, 08 done): runs 11 (skip with `SKIP11=1`), then 04 and 05 and saves `out/light.iso`; then, unless `ONLY_LIGHT=1`, runs 10, 04 and 05 again and saves `out/full.iso` (with Autopsy). `STRIP=1` first removes Autopsy from a rootfs that already contains it (`chroot/31-strip-autopsy.sh`). |
+| 02b/02c | `02b-download-ai.sh`, `02c-download-extras.sh` | AI assistants (Codex CLI and OpenCode by default) and extra tools that are not in apt (sedutil, apfs-fuse, dvdisaster GUI, Boot-Repair), each with its checksum verified. |
+| 17 upgrade all | `17-upgrade-all.sh` | One command that updates an existing rootfs and builds a new ISO: rootfs backup, downloads, apt/kernel/Firefox, OpenSuperClone/R-Studio, compiled tools, shortcuts, ISO. Stops at the first error. |
 | test | `07-test.py` + `07-cmds.txt` / `07-cmds-final.txt` | Boot test in QEMU. See [section 10](#10-testing-with-qemu). |
 
 <a id="step-notes"></a>
@@ -135,7 +136,8 @@ Step notes:
 
 - **Re-running.** Steps 08, 04 and 05 are meant to be repeatable on the same `rootfs/` (08 supports `ONLY=`); 04 + 05 are the usual "I changed a shortcut or a guide" loop (about 13 minutes on the author's machine). Step 01 must be preceded by deleting `rootfs/` and `iso-src/`.
 - **Step 11 and the EULA.** The vendor installer shows a license agreement. The script clicks "I accept" on your behalf, which is why it refuses to run unless you export `ACCEPT_UFS_EULA=yes` after reading and accepting the vendor's EULA yourself. The click coordinates are hard-coded for a 1024x768 Xvfb screen; a different installer version will probably break the automation. If you skip step 11 the image simply has no UFS Explorer, and the self-test skips the related checks.
-- **Step 10 versus 14.** `14-both-finish.sh` builds the light ISO first, so Autopsy is added afterwards. If your rootfs already has Autopsy and you want the light ISO, use `STRIP=1`.
+- **Version number.** `build/VERSION` is the only place where the version is set. `04-configure.sh` stops if `assets/CHANGELOG.txt` has no section for it.
+- **Autopsy.** Step 10 adds it. To remove it from a rootfs that has it, run `chroot/31-strip-autopsy.sh` inside the chroot and repeat steps 04 and 05.
 - The 05-only variant `REPACK_ONLY=1 bash build/05-pack.sh` is useful after editing only `06-bootmenus.sh`.
 
 ## 6. How the chroot works
@@ -173,7 +175,7 @@ xorriso -as mkisofs -r -V "HDDLive 24.04.5" -J -joliet-long -cache-inodes -iso-l
   -c /boot.catalog -b /boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 \
      -boot-info-table --grub2-boot-info \
   -eltorito-alt-boot -e '--interval:appended_partition_2:::' -no-emul-boot -boot-load-size 10160 \
-  -o out/hddlive-osc-24.04.5-amd64.iso iso-src
+  -o out/hddlive-2.5.0-EN-amd64.iso iso-src
 ```
 
    BIOS boots from the GRUB El Torito image, UEFI from the appended FAT partition (`efi-part.img`, taken unchanged from the base ISO), and the GPT/MBR layout lets the same file be written to a USB stick.
@@ -187,7 +189,7 @@ Everything below goes to `/usr/local` or `/opt` and wins in `PATH`; the apt vers
 
 | Group | Items | Where |
 |---|---|---|
-| Built from source in `10-install.sh` | OpenSuperClone 2.6.0-alpha1 (re-packaged `.deb` + DKMS driver `oscdriver`; the stable 2.5.0 `.deb` is kept in `/usr/share/hddlive/osc-stable/`), ddrescue 1.30 | `15-osc-build.sh`, `10-install.sh` |
+| Built from source in `10-install.sh` | OpenSuperClone 2.6.0 (re-packaged `.deb` + DKMS driver `oscdriver`; the stable 2.5.0 `.deb` is kept in `/usr/share/hddlive/osc-stable/`), ddrescue 1.30 | `15-osc-build.sh`, `10-install.sh` |
 | Pre-built vendor binaries (`10-install.sh`, `25-extras.sh`, `27-newer.sh`) | HD Sentinel 0.20c, R-Studio 5 (`.deb`), R-Linux 6 (`.deb`), DMDE 4.4.4 and 4.5.0 beta GTK3, Double Commander 1.2.9, TestDisk/PhotoRec 7.2 (static), TestDisk 7.3-WIP (static, as `testdisk-wip`/`photorec-wip`), rclone (current release at download time) | `/opt`, `/usr/local` |
 | Compiled by `27-newer.sh` (`try`-isolated) | hdparm 9.65, sg3_utils 1.49, exfatprogs 1.4.3, nilfs-utils 2.3.1, mdadm 4.6 (binaries only), libewf 20260924, Sleuth Kit 4.15.0 (no Java), ntfs-3g/ntfsprogs 2026.9.28 (tools only, in `/opt/ntfs-3g`), bulk_extractor 2.2.0, QPhotoRec (from TestDisk 7.2 sources), GSmartControl 2.0.2, GParted 1.8.1, nvme-cli 3.1, btrfs-progs 7.1, xfsprogs 7.2.1, e2fsprogs 1.47.4, partclone 0.3.52, fsarchiver 0.8.9, cryptsetup 2.8.8 (in `/opt/cryptsetup`) | `/usr/local`, `/opt` |
 | Compiled in `25-extras.sh` | smartmontools 7.5 | `/usr/local` |
@@ -228,11 +230,11 @@ Read these before changing the scripts. Most were found the hard way while build
 
 ```bash
 # BIOS (CD-ROM)
-python3 build/07-test.py bios out/hddlive-osc-24.04.5-amd64.iso test/bios --cmds build/07-cmds-final.txt
+python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
 # UEFI (OVMF)
-python3 build/07-test.py uefi out/hddlive-osc-24.04.5-amd64.iso test/uefi --cmds build/07-cmds-final.txt
+python3 build/07-test.py uefi out/hddlive-2.5.0-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
 # the same ISO as a USB stick (qemu-xhci + usb-storage)
-USBMODE=1 python3 build/07-test.py bios out/hddlive-osc-24.04.5-amd64.iso test/usb --cmds build/07-cmds-final.txt
+USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
 ```
 
 What it does:
@@ -246,7 +248,7 @@ What it does:
 For a manual look without the script:
 
 ```bash
-qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -vga std -cdrom out/hddlive-osc-24.04.5-amd64.iso -boot d
+qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -vga std -cdrom out/hddlive-2.5.0-EN-amd64.iso -boot d
 # UEFI: add the OVMF pflash drives, e.g.
 #   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
 #   -drive if=pflash,format=raw,file=/path/to/copy-of/OVMF_VARS_4M.fd
@@ -276,7 +278,7 @@ Linux:
 ```bash
 lsblk -o NAME,SIZE,MODEL,TRAN            # identify the stick, e.g. /dev/sdX (not a partition like sdX1)
 sudo umount /dev/sdX* 2>/dev/null
-sudo dd if=out/hddlive-osc-24.04.5-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=out/hddlive-2.5.0-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 

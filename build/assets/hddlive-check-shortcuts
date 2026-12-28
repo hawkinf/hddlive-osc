@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# hddlive-check-shortcuts [FOLDER]: checks every shortcut on the Desktop and in the applications menu.
+# Errors (exit 1): no icon, missing program, "sudo" without a terminal (nowhere to type the password), missing hddlive-cli help,
+# syntax error in "bash -c". In the menu (/usr/share/applications) problems are only warnings: they come from the packages.
+import os, re, shlex, shutil, subprocess, sys
+
+os.environ["PATH"] += ":/usr/local/sbin:/usr/sbin:/sbin:/usr/games"
+EXT = (".png", ".svg", ".xpm")
+desktop = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Desktop")
+
+names = set()
+for top in [f"/usr/share/icons/{t}" for t in os.listdir("/usr/share/icons") if t.startswith("elementary-xfce") or t in ("Adwaita", "gnome", "hicolor")]:
+    for dp, _, fs in os.walk(top):
+        names.update(os.path.splitext(f)[0] for f in fs if f.endswith(EXT) and os.path.exists(os.path.join(dp, f)))
+for top in ("/usr/share/pixmaps", "/usr/share/icons"):
+    names.update(os.path.splitext(f)[0] for f in os.listdir(top) if f.endswith(EXT) and os.path.exists(os.path.join(top, f)))
+
+
+def entry(path):
+    d, sec = {}, None
+    for line in open(path, encoding="utf-8", errors="replace"):
+        line = line.rstrip("\n")
+        if line.startswith("["):
+            sec = line
+        elif sec == "[Desktop Entry]" and "=" in line:
+            k, v = line.split("=", 1)
+            d.setdefault(k.strip(), v.strip())
+    return d
+
+
+def problems(d):
+    ic, ex, term = d.get("Icon", ""), d.get("Exec", ""), d.get("Terminal", "false").lower() == "true"
+    if not (os.path.isfile(ic) if ic.startswith("/") else re.sub(r"\.(png|svg|xpm)$", "", ic) in names):
+        yield f"missing icon: {ic or '(empty)'}"
+    try:
+        a = shlex.split(ex.replace("%%", "%"))
+    except ValueError as e:
+        yield f"invalid Exec ({e}): {ex}"
+        return
+    if a and a[0] == "sudo" and not term:
+        yield "uses sudo without a terminal (use hddlive-root)"
+    while a and (a[0] in ("sudo", "pkexec", "hddlive-root", "env") or re.match(r"^\w+=", a[0])):
+        a.pop(0)
+    a and a[0] == "-i" and a.clear()
+    if a and not shutil.which(a[0]):
+        yield f"missing program: {a[0]}"
+    w = shutil.which(a[0]) if a else None
+    if w and w.startswith("/usr/local/bin/") and os.path.getsize(w) < 4096:      # wrapper: "exec /path/to/program"
+        for t in re.findall(r"^exec (/[^\s\"']+)", open(w, errors="replace").read(), re.M):
+            if not os.access(t, os.X_OK):
+                yield f"{a[0]} points to a missing program: {t}"
+    if len(a) > 1 and a[0] == "hddlive-cli" and not os.path.isfile(f"/usr/share/hddlive/cli/{a[1]}.txt"):
+        yield f"missing help: {a[1]}"
+    if len(a) > 2 and a[0] in ("bash", "sh") and a[1] == "-c":
+        r = subprocess.run(["bash", "-n", "-c", a[2]], capture_output=True, text=True)
+        if r.returncode:
+            yield "syntax error: " + r.stderr.strip()
+
+
+err = warn = n = 0
+for dp, _, fs in os.walk(desktop):
+    for f in sorted(fs):
+        if f.endswith(".desktop"):
+            n += 1
+            for p in problems(entry(os.path.join(dp, f))):
+                err += 1
+                print(f"ERROR  {os.path.relpath(os.path.join(dp, f), desktop)}: {p}")
+menu = {}
+for top in ("/usr/share/applications", "/usr/local/share/applications"):      # the second one wins
+    if os.path.isdir(top):
+        menu.update({f: os.path.join(top, f) for f in os.listdir(top) if f.endswith(".desktop") and os.path.exists(os.path.join(top, f))})
+for f, path in sorted(menu.items()):
+    d = entry(path)
+    if d.get("Type", "Application") == "Application" and "true" not in (d.get("NoDisplay", "").lower(), d.get("Hidden", "").lower()):
+        for p in problems(d):
+            warn += 1
+            print(f"warning menu/{f}: {p}")
+print(f"shortcuts checked: {n} on the Desktop, {len(menu)} in the menu; {err} error(s), {warn} warning(s)")
+sys.exit(1 if err or not n else 0)

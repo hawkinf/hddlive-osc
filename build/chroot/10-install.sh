@@ -84,7 +84,7 @@ PKGS="smartmontools gsmartcontrol testdisk sleuthkit nvme-cli hddtemp hdparm sdp
  openssh-server sshfs nfs-common cifs-utils x11vnc unrar unar p7zip-full rsync git curl wget vim gdb strace lsof inxi lm-sensors dmidecode
  usbutils pciutils xfburn simplescreenrecorder orage gromit-mpx screenruler baobab
  libgtk2.0-0t64 libusb-0.1-4 libgtk-3-0t64 unzip zip lzip build-essential gettext pkg-config
--base libconfig9 xdg-utils"
+ libconfig9 xdg-utils"
 install_existing $PKGS
 
 echo "##### 5. OpenSuperClone + DKMS driver for the image kernel ($NEWK) #####"

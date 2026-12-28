@@ -6,7 +6,7 @@ import json, os, re, shutil, subprocess, sys, threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-DEFAULT_LANG = "pt"          # pt | en  (set at build time)
+DEFAULT_LANG = "en"          # English-only build
 BACKEND = shutil.which("hddlive-install") or "/usr/local/bin/hddlive-install"
 GiB = 1024 ** 3
 ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
@@ -15,32 +15,6 @@ WINFS = {"ntfs", "BitLocker", "exfat", "vfat", "refs", "ReFS"}
 ACCENT, DARK, LIGHT = "#b8662a", "#15181f", "#f4f1ec"
 
 TXT = {
-"pt": dict(
-  title="Instalar o HDDLive no disco", next="Avançar >", back="< Voltar", cancel="Cancelar", install="INSTALAR", close="Fechar", reboot="Reiniciar agora",
-  step="Passo %d de %d", welcome_h="Bem-vindo ao instalador do HDDLive", language="Idioma:", keyboard="Teclado:", tz="Fuso horário:",
-  welcome_t="Este assistente instala o HDDLive neste computador, de forma permanente.\n\nVocê poderá apagar um disco inteiro ou usar só uma partição, "
-            "mantendo o Windows ou outros sistemas funcionando (o menu de boot passa a listar todos).\n\nNada é alterado até a tela de resumo, onde você confirma.",
-  bootmode="Modo de boot: %s", uefi="UEFI", bios="Legacy/BIOS",
-  type_h="Como você quer instalar?", t_erase="Apagar o disco inteiro e instalar (automático)", t_erase_d="Todo o conteúdo do disco escolhido será perdido. Mais simples; use em disco vazio ou dedicado.",
-  t_part="Usar partições existentes — conviver com o Windows/outros sistemas", t_part_d="Só a partição que você escolher será formatada. As demais (Windows, dados) não são tocadas. Use o GParted para encolher o Windows e criar espaço.",
-  gparted="Abrir o GParted (particionar)", refresh="Atualizar lista",
-  disk_h="Escolha o disco que será APAGADO", disk_warn="ATENÇÃO: todo o conteúdo do disco selecionado será apagado.", no_disk="Nenhum disco de pelo menos 12 GB foi encontrado.",
-  parts_h="Escolha as partições", parts_help="Raiz = onde o HDDLive será instalado (será FORMATADA). A partição EFI do Windows é reaproveitada, sem formatar.",
-  root="Partição do HDDLive (formatar):", efi="Partição EFI (reaproveitada):", swap="Swap (opcional):", none="(nenhuma)", osp="Listar o Windows/outros sistemas no menu de boot",
-  no_root="Não há partição livre com 8 GB ou mais. Use o GParted: encolha a partição do Windows e crie uma nova (ext4 ou não formatada).", no_efi="Nenhuma partição EFI encontrada (modo UEFI). Crie uma de ~300 MB FAT32 com a flag 'esp' no GParted.",
-  c_disk="Disco", c_part="Partição", c_size="Tamanho", c_fs="Sistema", c_label="Rótulo", c_role="Uso",
-  r_efi="EFI (boot)", r_msr="Reservada Microsoft", r_rec="Recuperação Windows", r_bb="bios_grub", r_win="Windows / dados (NTFS)", r_swap="Swap", r_live="PENDRIVE DO HDDLIVE", r_free="Livre p/ instalar", r_lin="Linux",
-  user_h="Seu usuário", username="Nome de usuário (minúsculas):", hostname="Nome do computador:", pw1="Senha:", pw2="Repita a senha:", showpw="Mostrar a senha",
-  e_user="Nome de usuário inválido (use minúsculas, números, - ou _).", e_host="Nome do computador inválido.", e_pw="As senhas estão vazias ou são diferentes.",
-  sum_h="Resumo — confira antes de instalar", s_erase="O disco %s (%s) será APAGADO POR COMPLETO e receberá o HDDLive.", s_root="A partição %s (%s) será FORMATADA e receberá o HDDLive.",
-  s_efi="Partição EFI %s será reaproveitada (não é formatada; só é adicionada a pasta EFI/HDDLive).", s_swap="Swap: %s", s_keep="Todas as outras partições NÃO serão alteradas.",
-  s_osp="O menu de boot listará o Windows e outros sistemas encontrados.", s_user="Usuário: %s    Computador: %s    Teclado: %s    Fuso: %s",
-  s_ok="Entendo que os dados do destino serão perdidos e quero continuar.", prog_h="Instalando…", prog_wait="Não desligue o computador nem remova o pendrive.",
-  st_partition="Preparando as partições…", st_copy="Copiando o sistema…", st_configure="Configurando o sistema…", st_bootloader="Instalando o gerenciador de boot (GRUB)…", st_finish="Finalizando…", st_done="Concluído.",
-  done_h="Instalação concluída", done_t="O HDDLive foi instalado.\nRetire o pendrive, reinicie e escolha o HDDLive (ou o Windows) no menu de boot.", fail_h="A instalação falhou",
-  fail_t="Veja o registro abaixo. Nada de errado foi feito fora do destino escolhido.", plan_err="Não é possível instalar assim:\n\n%s", log="Registro", quit_q="Cancelar a instalação?",
-  need_root="O instalador precisa de privilégios de administrador.",
-),
 "en": dict(
   title="Install HDDLive to disk", next="Next >", back="< Back", cancel="Cancel", install="INSTALL", close="Close", reboot="Reboot now",
   step="Step %d of %d", welcome_h="Welcome to the HDDLive installer", language="Language:", keyboard="Keyboard:", tz="Time zone:",
@@ -68,9 +42,9 @@ TXT = {
   need_root="The installer needs administrator privileges.",
 ),
 }
-KEYBOARDS = [("Português (Brasil) ABNT2", "br", "abnt2"), ("English (US)", "us", "pc105"), ("Português (Portugal)", "pt", "pc105"),
-             ("Español", "es", "pc105"), ("Français", "fr", "pc105"), ("Deutsch", "de", "pc105"), ("Italiano", "it", "pc105")]
-LOCALES = {"pt": "pt_BR.UTF-8", "en": "en_US.UTF-8"}
+KEYBOARDS = [("English (US)", "us", "pc105"), ("English (UK)", "gb", "pc105"), ("Portuguese (Brazil) ABNT2", "br", "abnt2"), ("Portuguese (Portugal)", "pt", "pc105"),
+             ("Spanish", "es", "pc105"), ("French", "fr", "pc105"), ("German", "de", "pc105"), ("Italian", "it", "pc105")]
+LOCALES = {"en": "en_US.UTF-8"}
 
 
 def human(n):
@@ -201,8 +175,8 @@ class Wizard(tk.Tk):
     # ---------- state helpers
     def set_lang_defaults(self):
         loc = LANG[0]
-        self.v["kbd"].set(KEYBOARDS[0][0] if loc == "pt" else KEYBOARDS[1][0])
-        self.v["tz"].set("America/Sao_Paulo" if loc == "pt" else "UTC")
+        self.v["kbd"].set(KEYBOARDS[0][0])
+        self.v["tz"].set("UTC")
 
     def apply_preset(self, p):
         for k, val in p.items():
@@ -285,7 +259,7 @@ class Wizard(tk.Tk):
         f = ttk.Frame(self.body); f.pack(anchor="w", pady=4)
         ttk.Label(f, text=T("language")).grid(row=0, column=0, sticky="w", padx=(0, 10), pady=5)
         lf = ttk.Frame(f); lf.grid(row=0, column=1, sticky="w")
-        for code, name in (("pt", "Português"), ("en", "English")):
+        for code, name in (("en", "English"),):
             ttk.Radiobutton(lf, text=name, value=code, variable=self.v["lang"], command=self.change_lang).pack(side="left", padx=8)
         ttk.Label(f, text=T("keyboard")).grid(row=1, column=0, sticky="w", padx=(0, 10), pady=5)
         ttk.Combobox(f, textvariable=self.v["kbd"], values=[k[0] for k in KEYBOARDS], state="readonly", width=34).grid(row=1, column=1, sticky="w")

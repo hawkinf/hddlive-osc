@@ -2,7 +2,7 @@
 
 HDDLive is a bootable live ISO for data-recovery work, based on Xubuntu 24.04 and built around OpenSuperClone and a curated set of cloning, recovery, forensic and diagnostic tools. This document is for people who **use** the image on the bench and for anyone (human or AI) who needs to **maintain or continue the project**. For every program it explains: **what it is, what it is for, how it works internally, how to use it, version/origin and cautions**.
 
-> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (October 2026).
+> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.0, December 2026).
 
 Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer version compiled/downloaded from the author's site (installed in `/usr/local` or `/opt`, wins in `PATH`; the apt one stays as a fallback) · **bin** = official vendor binary · **$** = commercial (the user's own license/activation).
 
@@ -16,13 +16,13 @@ Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer versio
 |---|---|
 | Format | Hybrid ISO (BIOS + UEFI); can be written to a USB stick with `dd` / Rufus in DD mode / Ventoy |
 | Base | **Xubuntu 24.04.5 LTS "Noble Numbat"** (Xfce 4.18), standard support until April 2029 |
-| Kernel | **7.0.0-42-generic** (HWE of the 24.04.5 series), with the **oscdriver 2.6.8** module built via DKMS |
+| Kernel | **7.0.0-56-generic** (HWE of the 24.04.5 series), with the **oscdriver 2.6.9** module built via DKMS |
 | Boot | **GRUB 2.12** on BIOS (El Torito) and UEFI (signed shim; Secure Boot works for booting, **but oscdriver does not load with Secure Boot enabled**) |
 | Filesystem | a single `casper/filesystem.squashfs` (xz) — the official 24.04 ISO is layered; here it is flattened |
 | Live user | `xubuntu`, passwordless sudo (SSH installed but **disabled**) |
 | Look & feel | **Greybird** theme + **elementary-xfce-darker** icons + **Noto Sans 9** + window buttons `O|HMC` |
 | Language | English |
-| Installer | **removed** (it is a rescue live system, it does not install to disk) |
+| Installer | the Ubuntu one is removed; HDDLive has its own graphical installer (`hddlive-installer`) and a text one (`hddlive-install`) |
 | Autopsy | **not** included in the default build (optional, see §6) |
 
 ---
@@ -70,16 +70,16 @@ Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer versio
 
 ## 2. Cloning and disk imaging
 
-### 2.1 OpenSuperClone (OSC) — ★ 2.6.0-alpha1 (built from source) · stable fallback 2.5.0
+### 2.1 OpenSuperClone (OSC) — ★ 2.6.0 (built from source) · stable fallback 2.5.0
 * **What it is:** a **GPLv2** fork of HDDSuperClone (by Scott Dwyer; the original became proprietary). A cloner/imager specialized in **faulty disks**, ddrescue-style, but with much lower-level access and a GTK3 GUI. It is the replacement for the HDDSuperClone of the original HDDLive ISO.
 * **How it works:**
   * Reads the source in **adaptive blocks**; unreadable sectors go to a **map/log (domain)** and the program returns to them later, in phases (fast copy of good areas → problem areas → fine-grained retries). It can be paused/resumed at any time, even across days, because the log keeps the state.
   * **Access modes:** through the OS API (default), **direct AHCI** and **direct IDE** (the program talks to the controller and bypasses the Linux driver, which tends to hang/retry too much), **direct USB**; also a **USB relay** to power-cycle the HDD automatically when it "dies" (external hardware).
   * **Script engine** per ATA command (identify, SMART, PIO/DMA read/write, reset, security, WD firmware utilities…). The scripts are in `/usr/bin/oscscripts`. **Many are destructive** (write, erase, set-password, ROM patch) — use them only if you know what you are doing.
-  * **Virtual Disk Mode (OSCDriver):** a kernel module that creates a **virtual disk** (a fake `/dev/sdX`) that serves reads *directly from the faulty disk* (or from the image), asking OSC for each sector only when some tool (DMDE, TestDisk, mount…) requests it. This lets you recover files **without cloning the whole disk** and, at the same time, writes what was read into the image. It needs the `oscdriver` module: already built via DKMS for kernel 7.0.0-38; load it with `sudo modprobe oscdriver`. **With Secure Boot enabled the module does not load.**
+  * **Virtual Disk Mode (OSCDriver):** a kernel module that creates a **virtual disk** (a fake `/dev/sdX`) that serves reads *directly from the faulty disk* (or from the image), asking OSC for each sector only when some tool (DMDE, TestDisk, mount…) requests it. This lets you recover files **without cloning the whole disk** and, at the same time, writes what was read into the image. It needs the `oscdriver` module: already built via DKMS for kernel 7.0.0-56; load it with `sudo modprobe oscdriver`. **With Secure Boot enabled the module does not load.**
 * **Binaries:** `opensuperclone` (requires root), `opensuperclone --tool` (tool mode / OpenSuperTool), `oscviewer` (graphical viewer for the log/domain).
 * **How to use (summary):** *OpenSuperClone* shortcut → choose the **source** (faulty disk), the **destination** (image file, or a disk of the same size or larger) and the **log file**; start the copy; follow it in OSCViewer. Never use a disk with data that matters as the destination.
-* **Notes:** **2.6.0-alpha1** is a pre-release (the newest; the "official" stable is 2.5.0, kept in `/usr/share/hddlive/osc-stable/opensuperclone_2.5.0-1_amd64.deb`; switch with `sudo dpkg -i`). The official alpha `.deb` requires glibc 2.34+ and does not declare `libconfig9`, so the ISO uses a **custom-built .deb** (`../build/chroot/15-osc-build.sh`). On real hardware, test Virtual Disk Mode before trusting it.
+* **Notes:** **2.6.0** is the current stable release (the previous one, 2.5.0, is kept in `/usr/share/hddlive/osc-stable/opensuperclone_2.5.0-1_amd64.deb`; switch with `sudo dpkg -i`). The official alpha `.deb` requires glibc 2.34+ and does not declare `libconfig9`, so the ISO uses a **custom-built .deb** (`../build/chroot/15-osc-build.sh`). On real hardware, test Virtual Disk Mode before trusting it.
 
 ### 2.1b Legacy modules from the old HDDLive (HDDSuperClone 2.3.3.pro, HDDSuperTool, HDDSCViewer, 47 `hddscripts`) — optional
 * **Where are the "other modules" of HDDSuperClone?** OpenSuperClone **already ships the equivalent of all of them**: `opensuperclone` (GUI), `opensuperclone --tool` (= HDDSuperTool), `oscviewer` (= HDDSCViewer) and **the scripts** in `/usr/bin/oscscripts/*.osc` — the **47 HDDSuperClone scripts were ported to the `.osc` format** (ata28/ata48 read/write/erase PIO/DMA, `ata_identify_device`, `ata_smart_data`, `ata_security_*`, `reset`/`reset_hard`, `hddmenu`/`hddsubmenu_*` menus, Western Digital utilities `wd_royl_*`/`wd_dump_mod42`) and **extended** (Seagate F3: `seagate_f3_*` — glist, SMART, spin-down/up, tune for imaging, regen translator…; `ata_rebuild_assist_*`, `ata_execute_diagnostic`, `ata_idle_immediate_unload`, plus more variants such as `wd_royl_patch_mod02_ram/fast_ram`). You can create your own in `/usr/bin/oscscripts/myscripts/`.
@@ -286,7 +286,18 @@ A **two-pane** file manager (Total Commander style): copy/move large volumes bet
 ---
 
 ### 8.1 `hddlive-install` — make the live system permanent
-The image has no graphical installer. `sudo hddlive-install` (Desktop shortcut "Install HDDLive to disk") copies the running system to an empty disk: GPT, BIOS + UEFI GRUB, your user, host name, no os-prober. It **erases the chosen disk** and refuses the live media and mounted disks. Details, persistence on the USB stick and the manual procedure: [INSTALL-TO-DISK.md](INSTALL-TO-DISK.md).
+The Desktop shortcut "Install HDDLive to disk" opens the graphical wizard (`hddlive-installer`); `sudo hddlive-install` is the text version. Both can **erase a whole disk** or use **one partition next to Windows**, and refuse the live media and mounted disks. Details, persistence on the USB stick and the manual procedure: [INSTALL-TO-DISK.md](INSTALL-TO-DISK.md).
+
+### 8.2 New in 2.5.0
+* **`hddlive-version`** — version, build date, main program versions (`--programs`) and what is new (`--changelog`). Desktop shortcut "Version and what's new".
+* **`hddlive-tests`** — hardware test assistant: pick the tests from a list; for each one it explains how to test, what to expect and the signs of a defect, runs it, asks for the result and writes a report. Folder `10-Hardware-Tests`, with 12 subfolders (screen, video card, motherboard, CPU, RAM, input, audio, battery, network, power supply, optical, USB).
+* **`hddlive-kbtest`, `hddlive-mousetest`, `hddlive-usbtest`, `hddlive-psu-stress`** — on-screen keyboard and mouse tests, USB port/stick test (read-only by default), power supply stress test with a sensor log.
+* **`hddlive-vmboot`** — boots a disk or an image in a UEFI virtual machine without writing to it, to check whether a clone starts.
+* **`hddlive-root`** — opens graphical programs as root, asks for the password in a window when needed, and shows the reason if the program fails.
+* **`hddlive-get`** — downloads mprime, OCCT and FurMark from their vendors on demand (they are not in the ISO); you must type YES to the vendor's notice first.
+* **`hddlive-check-shortcuts`** — checks the icon, program and permission of every shortcut; the build stops if one is broken.
+* **AI assistants** — OpenCode (desktop and terminal) and Codex CLI. They need internet and your own account. A terminal assistant runs commands: never point it at the failing disk.
+* **sedutil-cli** (Opal drives), **apfs-fuse** (read macOS APFS), **Boot-Repair**, **ClamAV/ClamTk**, **hivexsh/reglookup** (offline Windows registry).
 
 ---
 
@@ -294,46 +305,46 @@ The image has no graphical installer. `sudo hddlive-install` (Desktop shortcut "
 
 | Program | In the ISO (★ = newer upstream) | Ubuntu 24.04 apt |
 |---|---|---|
-| Kernel | 7.0.0-38 | (same) |
-| OpenSuperClone | ★ 2.6.0-alpha1 (fallback 2.5.0) | not in apt |
+| Kernel | 7.0.0-56 | (same) |
+| OpenSuperClone | ★ 2.6.0 (fallback 2.5.0) | not in apt |
 | ddrescue | ★ 1.30 | 1.27 |
 | smartmontools | ★ 7.5 | 7.4 |
 | hdparm | ★ 9.65 | 9.65 |
 | sg3_utils | ★ 1.49 | 1.46 |
-| nvme-cli | ★ 3.2 | 2.8 |
+| nvme-cli | ★ 3.3 | 2.8 |
 | mdadm | ★ 4.6 | 4.3 |
 | TestDisk/PhotoRec | ★ 7.2 (+7.3-WIP) | 7.1 |
 | Sleuth Kit | ★ 4.15.0 | 4.12.1 |
 | libewf | ★ 20260924 | 20140814 |
-| ntfsprogs | ★ 2026.9.28 | 2022.10.3 |
+| ntfsprogs | ★ 2026.12.17 | 2022.10.3 |
 | e2fsprogs | ★ 1.47.4 | 1.47.0 |
 | btrfs-progs | ★ 7.3 | 6.6.3 |
-| xfsprogs | ★ 7.2.1 | 6.6.0 |
-| partclone | ★ 0.3.52 | 0.3.27 |
+| xfsprogs | ★ 7.3.0 | 6.6.0 |
+| partclone | ★ 0.3.56 | 0.3.27 |
 | fsarchiver | ★ 0.8.9 | 0.8.7 |
-| cryptsetup | ★ 2.8.8 | 2.7.0 |
-| exfatprogs | ★ 1.4.3 | 1.2.2 |
+| cryptsetup | ★ 2.8.9 | 2.7.0 |
+| exfatprogs | ★ 1.4.5 | 1.2.2 |
 | nilfs-utils | ★ 2.3.1 | — |
 | GParted | ★ 1.8.1 | 1.5.0 |
 | GSmartControl | ★ 2.0.2 | 1.1.4 |
 | QPhotoRec | ★ 7.2 (Qt5) | — |
 | bulk_extractor | ★ 2.2.0 | — |
-| rclone | ★ 1.75.2 | 1.60.1 |
+| rclone | ★ 1.76.1 | 1.60.1 |
 | DMDE | $ 4.4.4 + 4.5.0 beta (no license, Free Edition) | — |
 | R-Studio / R-Linux | $ 5.5 / 6.5 | — |
 | UFS Explorer Pro | $ latest from the vendor's site (only if `ACCEPT_UFS_EULA=yes`) | — |
 | Hard Disk Sentinel | 0.20c | — |
-| Double Commander | 1.2.11 | — |
+| Double Commander | 1.2.13 | — |
 | Autopsy | 4.23.1 (optional, not in the default build) | — |
-| Firefox | 158 (Mozilla deb) | snap |
+| Firefox | 162 (Mozilla deb) | snap |
 
 ---
 
 ## 10. Limitations and cautions
 
 1. **Secure Boot enabled ⇒ the `oscdriver` module does not load** (unsigned DKMS module). Disable Secure Boot to use Virtual Disk Mode.
-2. The `oscdriver 2.6.8` driver is built for kernel **7.0.0-38**; if you change kernel, run `sudo dkms install oscdriver/2.6.8 -k <kernel>` (headers + gcc are in the image).
-3. **OpenSuperClone 2.6.0-alpha1 is a pre-release.** Validate it on your own drives first; for critical production work use the 2.5.0 kept in the image, or ddrescue.
+2. The `oscdriver 2.6.9` driver is built for kernel **7.0.0-56**; if you change kernel, run `sudo dkms install oscdriver/2.6.9 -k <kernel>` (headers + gcc are in the image).
+3. **OpenSuperClone 2.6.0 is a recent release.** Validate it on your own drives first; 2.5.0 is kept in the image as a fallback.
 4. Nothing persists: save images/logs/licenses on an external disk.
 5. **Commercial licenses:** none of the proprietary programs are in the repository; the build scripts download them from the vendors and each user must respect the vendors' licenses and EULAs. DMDE is installed without a license (Free Edition; enter your own license if you have one), R-Studio runs as a demo until activated, UFS Explorer needs your own license/trial (and is only installed if the builder set `ACCEPT_UFS_EULA=yes`), R-Linux and the Hard Disk Sentinel Linux console edition are distributed free by their vendors (check their current terms), and the legacy HDDSuperClone 2.3.3.pro modules are optional and proprietary.
 6. **Destructive** tools: GParted, `nwipe`, `wipe`, OSC scripts (`ata*_write*`, `erase`, `security`, `wd_royl_*`), `hdparm --security-*`, `sg_format/sg_sanitize`, `mkfs.*`, `dd`. Check `/dev/sdX` with `lsblk -o NAME,SIZE,MODEL,SERIAL` **before** any write.
@@ -356,7 +367,7 @@ The image has no graphical installer. `sudo hddlive-install` (Desktop shortcut "
 | `/usr/local/R-Studio`, `/usr/local/R-Linux` | R-Studio / R-Linux |
 | `/usr/bin/oscscripts`, `/usr/share/opensuperclone` | OSC scripts and data |
 | `/usr/share/hddlive/` | README, guides (`cheatsheets/`), OSC `.deb` (`osc-stable/`) |
-| `/usr/src/oscdriver-2.6.8` | DKMS source of the virtual driver |
+| `/usr/src/oscdriver-2.6.9` | DKMS source of the virtual driver |
 | `/usr/local/bin/hddsuperclone`, `hddscviewer`, `hddscripts/` | **legacy** HDDSuperClone 2.3.3 modules (optional) |
 | `/var/hasplm`, `/usr/sbin/aksusbd_x86_64`, `hasplmd_x86_64` | Sentinel Runtime (UFS licenses) |
 | `/usr/local/bin/hddlive-trust-launchers` + `/etc/xdg/autostart/hddlive-trust-launchers.desktop` | marks the launchers as trusted |

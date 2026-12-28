@@ -1,0 +1,43 @@
+#!/bin/bash
+# hddlive-vmboot - starts a DISK, SSD or IMAGE in a virtual machine (QEMU) to see whether the system boots (e.g. to test a Windows clone
+# before delivering it) WITHOUT CHANGING ANYTHING on the disk: whatever the system writes goes to a temporary file (snapshot) and is gone on exit.
+#   sudo hddlive-vmboot /dev/sdX            UEFI (default, with OVMF)      sudo hddlive-vmboot image.img      (accepts raw, qcow2, vmdk, vhd...)
+#   sudo hddlive-vmboot /dev/sdX --bios     old BIOS (legacy mode)
+#   options:  -m MB (VM memory; default: half of the free memory, up to 4096)   --tmp FOLDER (where the temporary file goes; in the live system /tmp is RAM, use a folder on a disk)
+# Tip: if Windows asks for drivers or shows a blue screen in the VM, that does NOT prove a defect on the disk: the VM uses different hardware.
+set -u
+MEM=""; MODE=uefi; TMPD=""; DEV=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bios) MODE=bios;; --uefi) MODE=uefi;; -m) shift; MEM="${1:-}";; --tmp) shift; TMPD="${1:-}";;
+    -h|--help|"") sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+    *) DEV="$1";;
+  esac; shift
+done
+[ -n "$DEV" ] && [ -e "$DEV" ] || { echo "Give a disk (/dev/sdX) or an existing image. See --help."; exit 1; }
+# VM memory: by default half of the FREE memory (the live system uses RAM), between 768 and 4096 MB
+AVAIL=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+if [ -z "$MEM" ]; then MEM=$((AVAIL / 2)); [ "$MEM" -gt 4096 ] && MEM=4096; [ "$MEM" -lt 768 ] && MEM=768; fi
+[ "$MEM" -gt $((AVAIL * 9 / 10)) ] && echo "Warning: ${MEM} MB is almost all the free memory (${AVAIL} MB); if it fails, use -m with less."
+command -v qemu-system-x86_64 >/dev/null || { echo "qemu-system-x86_64 not found."; exit 1; }
+[ "$(id -u)" -eq 0 ] || [ -r "$DEV" ] || { echo "No permission to read $DEV: use sudo."; exit 1; }
+[ -n "$TMPD" ] && { mkdir -p "$TMPD" && export TMPDIR="$TMPD"; }
+
+ACC=(); if [ -w /dev/kvm ]; then ACC=(-enable-kvm -cpu host); else echo "(no KVM: the VM will be VERY slow)"; ACC=(-cpu qemu64); fi
+FMT=""; [ -b "$DEV" ] && FMT=",format=raw"
+BOOT=()
+if [ "$MODE" = uefi ]; then
+  CODE=/usr/share/OVMF/OVMF_CODE_4M.fd; VARS=/usr/share/OVMF/OVMF_VARS_4M.fd
+  [ -r "$CODE" ] || CODE=$(ls /usr/share/OVMF/OVMF_CODE*.fd 2>/dev/null | head -n 1)
+  [ -r "$VARS" ] || VARS=$(ls /usr/share/OVMF/OVMF_VARS*.fd 2>/dev/null | head -n 1)
+  [ -r "${CODE:-}" ] && [ -r "${VARS:-}" ] || { echo "UEFI firmware (ovmf) not found."; exit 1; }
+  V=$(mktemp "${TMPDIR:-/tmp}/vmboot-vars.XXXXXX.fd"); cp "$VARS" "$V"
+  BOOT=(-drive if=pflash,format=raw,readonly=on,file="$CODE" -drive if=pflash,format=raw,file="$V")
+fi
+# window: GTK when there is a display and the module exists (qemu-system-gui package); otherwise VNC on 127.0.0.1:5900
+if [ -n "${DISPLAY:-}" ] && qemu-system-x86_64 -display help 2>/dev/null | grep -qw gtk; then DISP=(-display gtk)
+else DISP=(-vnc 127.0.0.1:0); echo "(no graphical window available: connect a VNC viewer to 127.0.0.1:5900)"; fi
+echo "Starting $DEV in ${MODE^^} mode, ${MEM} MB. Nothing is written to the disk (snapshot). Close the window to end."
+exec qemu-system-x86_64 "${ACC[@]}" "${DISP[@]}" -smp 2 -m "$MEM" -vga std -usb -device usb-tablet "${BOOT[@]}" \
+  -device ahci,id=ahci0 -drive file="$DEV"${FMT},if=none,id=hd0,snapshot=on -device ide-hd,drive=hd0,bus=ahci0.0,bootindex=1 \
+  -nic user -name "HDDLive-vmboot"

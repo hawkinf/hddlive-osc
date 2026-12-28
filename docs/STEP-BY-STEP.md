@@ -49,6 +49,8 @@ Check: `rootfs/` contains a full Linux tree and `logs/` has no errors.
 sudo BUILD_ROOT="$BUILD_ROOT" bash build/02-download.sh
 ```
 
+Then run the same way `build/02b-download-ai.sh` (Codex CLI and OpenCode; `WITH_PROPRIETARY_AI=yes` adds the proprietary assistants, for your own use only) and `build/02c-download-extras.sh`.
+
 Downloads OpenSuperClone, ddrescue, DMDE, Hard Disk Sentinel, R-Studio, R-Linux, Double Commander, TestDisk, smartmontools and the source tarballs of the tools compiled in step 8 into `dl/extras/` and `dl/extras-new/`. Existing files are skipped, so you can re-run it. If one vendor URL has changed, edit the matching `get` line in the script.
 
 *Optional inputs* (skipped when absent): put the original HDDLive ISO `xubuntu-hddlive-x64.iso` in `dl/` before this step to also extract `ddrescueview` and the legacy HDDSuperClone 2.3.3 modules.
@@ -87,7 +89,7 @@ Not part of the default image. To add it:
 sudo BUILD_ROOT="$BUILD_ROOT" bash build/10-autopsy.sh
 ```
 
-Installs Java 17, Sleuth Kit with Java bindings and Autopsy 4.23.1 (about +1.8 GB). To remove it again from a rootfs that already has it: `STRIP=1 ONLY_LIGHT=1 bash build/14-both-finish.sh`.
+Installs Java 17, Sleuth Kit with Java bindings and Autopsy 4.23.1 (about +1.8 GB).
 
 ## 7. Configure the desktop
 
@@ -95,7 +97,7 @@ Installs Java 17, Sleuth Kit with Java bindings and Autopsy 4.23.1 (about +1.8 G
 sudo BUILD_ROOT="$BUILD_ROOT" bash build/04-configure.sh
 ```
 
-Installs DMDE (Free Edition, no license), Double Commander, R-Linux, TestDisk 7.2, smartmontools 7.5, the legacy HDDSuperClone (if provided), removes LibreOffice, writes the 9 Desktop folders with launchers, the 7 cheat sheets, the README, the udev rule that disables auto-mount, the power/screensaver defaults and the `hddlive-selftest` command. An optional wallpaper placed in `build/assets/wallpaper-hawk-data-recovery.png` is installed here.
+Installs DMDE (Free Edition, no license), Double Commander, R-Linux, TestDisk 7.2, smartmontools 7.5, the legacy HDDSuperClone (if provided), removes LibreOffice, writes the 11 Desktop folders with launchers, the quick guides, the README, the udev rule that disables auto-mount, the power/screensaver defaults and the `hddlive-selftest` command. An optional wallpaper placed in `build/assets/wallpaper-hawk-data-recovery.png` is installed here.
 Safe to re-run after editing scripts (it rewrites the Desktop and guides).
 
 ## 8. Pack the ISO
@@ -105,29 +107,29 @@ sudo BUILD_ROOT="$BUILD_ROOT" bash build/05-pack.sh
 ```
 
 Cleans the chroot, regenerates the initramfs, compresses `rootfs/` into a single `filesystem.squashfs` (xz), writes the GRUB menus, creates `md5sum.txt` and builds the hybrid BIOS+UEFI ISO.
-Result: `$BUILD_ROOT/out/hddlive-osc-24.04.5-amd64.iso` and its `.sha256`. The log ends with `md5 failures: 0`.
+Result: `$BUILD_ROOT/out/hddlive-2.5.0-EN-amd64.iso` and its `.sha256`. The log ends with `md5 failures: 0`.
 
-If you only change desktop/config files later, repeat steps 7 and 8 (≈13 min); there is no need to redo the earlier steps.
+If you only change desktop/config files later, repeat steps 7 and 8 (≈13 min); there is no need to redo the earlier steps. To update everything later: `sudo BUILD_ROOT="$BUILD_ROOT" bash build/17-upgrade-all.sh`.
 
 ## 9. Test in QEMU
 
 ```bash
 # BIOS, as a CD
-python3 build/07-test.py bios out/hddlive-osc-24.04.5-amd64.iso test/bios --cmds build/07-cmds-final.txt
+python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
 # UEFI
-python3 build/07-test.py uefi out/hddlive-osc-24.04.5-amd64.iso test/uefi --cmds build/07-cmds-final.txt
+python3 build/07-test.py uefi out/hddlive-2.5.0-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
 # BIOS, as a USB disk (how it will really be used)
-USBMODE=1 python3 build/07-test.py bios out/hddlive-osc-24.04.5-amd64.iso test/usb --cmds build/07-cmds-final.txt
+USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
 ```
 
-The script boots the ISO headless, takes screenshots (`test/*/bios-03-desktop.png`, `...-05a-selftest.png`) and runs `hddlive-selftest`. Expected: `Result: ~70 OK, 0 failed`. To open a different GRUB entry set `ENTRY_DOWN=<n>`.
+The script boots the ISO headless, takes screenshots (`test/*/bios-03-desktop.png`, `...-05a-selftest.png`) and runs `hddlive-selftest`. Expected: `Result: ~110 OK, 0 failed`. To open a different GRUB entry set `ENTRY_DOWN=<n>`.
 A UFS Explorer license window may stay open at the end of the self-test; that is expected when UFS is installed and has no license.
 
 ## 10. Write it to a USB stick
 
 ```bash
 lsblk -o NAME,SIZE,MODEL,SERIAL                      # identify the stick: DOUBLE-CHECK /dev/sdX
-sudo dd if=out/hddlive-osc-24.04.5-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=out/hddlive-2.5.0-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 On Windows use Rufus in **"DD Image"** mode, or Ventoy. Boot in BIOS or UEFI; to use OpenSuperClone's *Virtual Disk* mode turn **Secure Boot off** (the DKMS module is unsigned).

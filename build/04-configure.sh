@@ -2,6 +2,16 @@
 # Step 4: extras (DMDE, Double Commander, R-Linux, TestDisk 7.2, smartmontools 7.5, guides, self-test), per-category shortcuts,
 # udev rule, power settings, README (all inside the chroot).
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/00-common.sh"
+CL="$BUILD_ROOT/build/assets/CHANGELOG.txt"
+grep -q "^## $HDDLIVE_VERSION " "$CL" || { log "ABORTING: $CL has no section for version $HDDLIVE_VERSION"; exit 1; }
+! grep -q "TO BE FILLED IN" "$CL" || { log "ABORTING: $CL still has a TODO section"; exit 1; }
+cat > "$ROOTFS/etc/hddlive-release" <<EOR
+HDDLIVE_VERSION="$HDDLIVE_VERSION"
+HDDLIVE_EDITION="$HDDLIVE_EDITION"
+HDDLIVE_BASE="$HDDLIVE_BASE"
+HDDLIVE_BUILD_DATE="$(date '+%Y-%m-%d %H:%M')"
+EOR
+chmod 644 "$ROOTFS/etc/hddlive-release"
 rm -rf "$ROOTFS/root/extras"; mkdir -p "$ROOTFS/root/extras"
 cp -a "$EXTRAS/." "$ROOTFS/root/extras/"
 rm -rf "$ROOTFS/root/assets"; mkdir -p "$ROOTFS/root/assets"; cp -a "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/assets/." "$ROOTFS/root/assets/" 2>/dev/null || true

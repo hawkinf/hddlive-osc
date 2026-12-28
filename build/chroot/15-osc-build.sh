@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs INSIDE the chroot: builds OpenSuperClone 2.6.0-alpha1 from source on Ubuntu 20.04 (the official .deb was built on 22.04 and requires GLIBC 2.34),
-# produces a .deb for focal (+ libconfig9 dependency) and installs it together with the DKMS driver for the image kernel.
+# Runs INSIDE the chroot: builds OpenSuperClone 2.6.0 from source (the official .deb was built on 22.04 and requires GLIBC 2.34),
+# produces a .deb (+ libconfig9 dependency) and installs it together with the DKMS driver for the image kernel.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 APT=(apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef)
@@ -25,10 +25,10 @@ BUILD_DEPS="cmake libgtk-3-dev libconfig-dev $(pick libusb-dev libusb-0.1-4-dev)
 "${APT[@]}" install $BUILD_DEPS $C $U $G dkms "linux-headers-$NEWK" build-essential
 
 B=/usr/src/osc-build; rm -rf $B /tmp/oscpkg; mkdir -p $B
-tar xzf "$X/osc-2.6.0-alpha1.tar.gz" -C $B --strip-components=1
+tar xzf "$X/osc-2.6.0.tar.gz" -C $B --strip-components=1
 cd $B
 # the tarball is not a git repository: `git rev-parse` fails and GIT_REVISION stays empty (=> "undeclared" at compile time). Pin the revision = tag.
-sed -i 's|^# Set compiler flags|if(NOT GIT_REVISION)\n    set(GIT_REVISION "v2.6.0-alpha1")\nendif()\n\n# Set compiler flags|' CMakeLists.txt
+sed -i 's|^# Set compiler flags|if(NOT GIT_REVISION)\n    set(GIT_REVISION "v2.6.0")\nendif()\n\n# Set compiler flags|' CMakeLists.txt
 # package.sh builds the .deb and then the .rpm (without rpmbuild it fails AFTER producing the .deb): tolerate it, the .deb is what matters
 THREADS=$(nproc) sh ./package.sh >/tmp/osc-package.log 2>&1 || true
 tail -8 /tmp/osc-package.log
@@ -41,19 +41,22 @@ dpkg-deb -R "$DEB" /tmp/oscpkg
 # Depends using the names that exist in this release (t64)
 sed -i '/^Depends:/d;/^[[:space:]]*$/d' /tmp/oscpkg/DEBIAN/control   # no blank lines (otherwise it becomes a 2nd paragraph)
 echo "Depends: $G, $U, $C" >> /tmp/oscpkg/DEBIAN/control
-sed -i 's/^Version: .*/Version: 2.6.0~alpha1-1focal/' /tmp/oscpkg/DEBIAN/control
+sed -i 's/^Version: .*/Version: 2.6.0-1hddlive/' /tmp/oscpkg/DEBIAN/control
 cat /tmp/oscpkg/DEBIAN/control
 chmod 755 /tmp/oscpkg/DEBIAN/postinst /tmp/oscpkg/DEBIAN/prerm
 mkdir -p /usr/share/hddlive
-dpkg-deb -b /tmp/oscpkg /usr/share/hddlive/opensuperclone_2.6.0~alpha1-1focal_amd64.deb
+dpkg-deb -b /tmp/oscpkg /usr/share/hddlive/opensuperclone_2.6.0-1hddlive_amd64.deb
 
 # install (the postinst runs `dkms install oscdriver/<ver>` for `uname -r`: the shim points to the image kernel)
 shim_on "$NEWK"
 if dpkg -s opensuperclone >/dev/null 2>&1; then dpkg --purge opensuperclone || true; fi
-"${APT[@]}" install /usr/share/hddlive/opensuperclone_2.6.0~alpha1-1focal_amd64.deb
+# the driver of the previous version must not stay behind (dkms would load the wrong one)
+for o in $(ls -d /usr/src/oscdriver-* 2>/dev/null | sed "s/.*oscdriver-//"); do dkms remove -m oscdriver -v "$o" --all || true; rm -rf "/usr/src/oscdriver-$o" "/var/lib/dkms/oscdriver/$o"; done
+rm -f /usr/share/hddlive/opensuperclone_2.6.0~alpha1*.deb
+"${APT[@]}" install /usr/share/hddlive/opensuperclone_2.6.0-1hddlive_amd64.deb
 shim_off
 
-OSCV=$(ls -d /usr/src/oscdriver-* | head -1 | sed 's/.*oscdriver-//')
+OSCV=$(ls -d /usr/src/oscdriver-* | sort -V | tail -1 | sed 's/.*oscdriver-//')
 dkms status | grep -q "oscdriver, $OSCV, $NEWK.*installed" || { dkms add -m oscdriver -v "$OSCV" || true; dkms install -m oscdriver -v "$OSCV" -k "$NEWK"; }
 dkms status
 modinfo -k "$NEWK" oscdriver | head -4

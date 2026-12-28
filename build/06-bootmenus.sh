@@ -4,32 +4,31 @@
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/00-common.sh"
 I="$ISO_SRC"
 CMD="boot=casper"     # explicit: the initrd regenerated in the chroot does not assume casper on its own
-PT="locale=pt_BR.UTF-8 keyboard-configuration/layoutcode=br keyboard-configuration/modelcode=abnt2 console-setup/layoutcode=br"
 
 entries() {  # $1 = extra parameters (loopback needs iso-scan)
   local LB="$1"
   cat <<EOF
-menuentry "HDDLive - Try without installing" {
+menuentry "HDDLive $HDDLIVE_VERSION - Try without installing" {
 	set gfxpayload=keep
 	linux	/casper/vmlinuz  $CMD $LB quiet splash ---
 	initrd	/casper/initrd
 }
-menuentry "HDDLive - persistent (needs a partition labeled casper-rw)" {
+menuentry "HDDLive $HDDLIVE_VERSION - persistent (needs a partition labeled casper-rw)" {
 	set gfxpayload=keep
 	linux	/casper/vmlinuz  $CMD $LB persistent quiet splash ---
 	initrd	/casper/initrd
 }
-menuentry "HDDLive - disable ataX (press e, change X, e.g. 1 = ata1)" {
+menuentry "HDDLive $HDDLIVE_VERSION - disable ataX (press e, change X, e.g. 1 = ata1)" {
 	set gfxpayload=keep
 	linux	/casper/vmlinuz  $CMD $LB quiet splash --- libata.force=X:disable
 	initrd	/casper/initrd
 }
-menuentry "HDDLive - load into RAM (can remove the USB/DVD)" {
+menuentry "HDDLive $HDDLIVE_VERSION - load into RAM (can remove the USB/DVD)" {
 	set gfxpayload=keep
 	linux	/casper/vmlinuz  $CMD $LB quiet splash toram ---
 	initrd	/casper/initrd
 }
-menuentry "HDDLive - safe graphics (nomodeset)" {
+menuentry "HDDLive $HDDLIVE_VERSION - safe graphics (nomodeset)" {
 	set gfxpayload=keep
 	linux	/casper/vmlinuz  $CMD $LB quiet splash nomodeset ---
 	initrd	/casper/initrd
@@ -74,5 +73,5 @@ echo "set timeout=10"
 entries 'iso-scan/filename=${iso_path}'
 } > "$I/boot/grub/loopback.cfg"
 
-echo "Xubuntu 24.04.5 LTS \"Noble Numbat\" - HDDLive (OpenSuperClone) amd64 ($(date +%Y%m%d))" > "$I/.disk/info"
+echo "Xubuntu 24.04.5 LTS \"Noble Numbat\" - HDDLive $HDDLIVE_VERSION $HDDLIVE_EDITION (OpenSuperClone) amd64 ($(date +%Y%m%d))" > "$I/.disk/info"
 log "boot menus OK (GRUB)"

@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+# hddlive-psu-stress - STRESS test for the power supply (and the overall stability of the computer).
+#
+# What it does: puts CPU, memory (and, if asked, disk and GPU) at full load at the same time, writes a sheet (CSV) with voltages,
+# temperatures and fans every 2 s and, at the end, compares idle x load and reads the kernel log and rasdaemon (machine errors).
+#
+# What it does NOT do: no program really measures a power supply. Software only shows INDIRECT signs (voltage drop under load,
+# reboot, freeze, memory/PCIe errors). Confirm a suspicious supply with a multimeter or a PSU tester.
+#
+# CAREFUL: the computer will heat up and, if the supply is weak, it may POWER OFF or REBOOT. Save what matters first.
+# For the log to survive a sudden power-off, write it to a USB stick/disk:  -o /media/xubuntu/USBSTICK/psu
+#
+# Usage:  sudo hddlive-psu-stress [-t MINUTES] [-o LOG_FOLDER] [-d FOLDER_FOR_DISK_TEST] [--no-gpu] [--no-ram]
+import argparse
+import csv
+import datetime
+import glob
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+
+def sh(cmd, timeout=20):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except Exception:
+        return ""
+
+
+def read_sensors():
+    """{ 'chip|feature|subfeature': value } of everything ending in _input (lm-sensors, JSON output)."""
+    out = "\n".join(l for l in sh(["sensors", "-j"]).splitlines() if not l.startswith("ERROR"))
+    vals = {}
+    try:
+        data = json.loads(out)
+    except Exception:
+        return vals
+    for chip, feats in data.items():
+        if not isinstance(feats, dict):
+            continue
+        for feat, subs in feats.items():
+            if not isinstance(subs, dict):
+                continue
+            for sub, v in subs.items():
+                if sub.endswith("_input") and isinstance(v, (int, float)):
+                    vals["%s|%s|%s" % (chip, feat, sub)] = float(v)
+    return vals
+
+
+def kind(key):
+    s = key.split("|")[-1]
+    for k, pre in (("voltage", "in"), ("temp", "temp"), ("fan", "fan"), ("power", "power"), ("current", "curr")):
+        if s.startswith(pre):
+            return k
+    return "other"
+
+
+def nominal(v):
+    """closest nominal ATX voltage (12 / 5 / 3.3 V) if the value falls within +-15%; otherwise None."""
+    for nom in (12.0, 5.0, 3.3):
+        if abs(v - nom) / nom < 0.15:
+            return nom
+    return None
+
+
+def cpu_mhz():
+    try:
+        v = [float(m) for m in re.findall(r"cpu MHz\s*:\s*([\d.]+)", open("/proc/cpuinfo").read())]
+        return sum(v) / len(v) if v else 0.0
+    except Exception:
+        return 0.0
+
+
+def throttle_total():
+    t = 0
+    for f in glob.glob("/sys/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count"):
+        try:
+            t += int(open(f).read().strip())
+        except Exception:
+            pass
+    return t
+
+
+def mem_total_mb():
+    try:
+        return int(re.search(r"MemTotal:\s+(\d+)", open("/proc/meminfo").read()).group(1)) // 1024
+    except Exception:
+        return 0
+
+
+PAT = re.compile(r"mce|machine check|hardware error|pcie bus error|aer[: ]|ata\d+.*(error|failed|reset|exception)|i/o error|"
+                 r"thermal|throttl|voltage|over-?current|usb \S+.*(disconnect|reset|error)|nvme.*(timeout|reset|error)|"
+                 r"xid|gpu.*(hang|timeout|reset|fault)|amdgpu.*(error|timeout|reset|fault)|edac|ecc|soft lockup|hung task|"
+                 r"watchdog|oom-kill|out of memory", re.I)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Power supply/stability stress test (CPU + RAM + GPU + optional disk)")
+    ap.add_argument("-t", "--minutes", type=float, default=10.0, help="duration in minutes (default 10)")
+    ap.add_argument("-o", "--output", default="", help="log folder (default /tmp/psu-stress-DATE; use a USB stick to survive power-offs)")
+    ap.add_argument("-d", "--disk", default="", help="folder on a REAL DISK to include writes/reads (stress-ng --hdd)")
+    ap.add_argument("--no-gpu", action="store_true", help="do not run the GPU load")
+    ap.add_argument("--no-ram", action="store_true", help="do not stress the memory")
+    a = ap.parse_args()
+
+    if os.geteuid() != 0:
+        print("Warning: without root the kernel log and rasdaemon may be incomplete. Use:  sudo hddlive-psu-stress")
+    if not shutil.which("stress-ng"):
+        sys.exit("stress-ng not found.")
+    out = a.output or "/tmp/psu-stress-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    os.makedirs(out, exist_ok=True)
+    csv_path, rep_path = os.path.join(out, "sensors.csv"), os.path.join(out, "report.txt")
+    secs = int(a.minutes * 60)
+
+    lines = []
+
+    def say(s=""):
+        print(s)
+        lines.append(s)
+        sys.stdout.flush()
+
+    say("=== HDDLive - power supply/stability stress  %s ===" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    say("Duration: %d min | log: %s | disk: %s | GPU: %s | RAM: %s" % (
+        a.minutes, out, a.disk or "no", "no" if a.no_gpu else "yes (if there is a display)", "no" if a.no_ram else "yes"))
+    say("The computer may power off or reboot if the supply is weak. Ctrl+C ends the test safely.")
+
+    # ---- baseline: idle, kernel log, thermal throttling, rasdaemon ----
+    dm_before = set(sh(["dmesg"]).splitlines())
+    thr0 = throttle_total()
+    if shutil.which("systemctl") and shutil.which("ras-mc-ctl"):
+        sh(["systemctl", "start", "rasdaemon"], 15)
+    say("Measuring idle (10 s)...")
+    idle = []
+    for _ in range(5):
+        idle.append(read_sensors())
+        time.sleep(2)
+    keys = sorted({k for s in idle for k in s})
+    idle_avg = {k: sum(s.get(k, 0.0) for s in idle) / max(1, len([s for s in idle if k in s])) for k in keys}
+    if not keys:
+        say("(No sensors readable by lm-sensors: normal in a virtual machine. The test goes on and checks the kernel log.)")
+
+    # ---- load ----
+    procs = []
+    ram = int(mem_total_mb() * 0.35)
+    cmd = ["stress-ng", "--cpu", "0", "--cpu-method", "all", "--timeout", "%ds" % secs, "--metrics-brief"]
+    if not a.no_ram and ram > 256:
+        cmd += ["--vm", "2", "--vm-bytes", "%dM" % (ram // 2), "--vm-method", "all"]
+    if a.disk:
+        if not os.path.isdir(a.disk):
+            sys.exit("disk folder does not exist: " + a.disk)
+        cmd += ["--hdd", "1", "--hdd-bytes", "1G", "--temp-path", a.disk]
+    procs.append(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True))
+    gpu_cmd = None
+    if not a.no_gpu and os.environ.get("DISPLAY"):
+        for g in ("glmark2-x11", "glmark2"):
+            if shutil.which(g):
+                gpu_cmd = [g, "--run-forever"]
+                break
+    if gpu_cmd:
+        procs.append(subprocess.Popen(gpu_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+        say("GPU load: %s (the window stays open during the test)" % gpu_cmd[0])
+    say("Load started: CPU on every core%s%s." % (", memory" if "--vm" in cmd else "", ", disk" if a.disk else ""))
+
+    # ---- logging ----
+    fields = ["seconds", "cpu_mhz"] + keys
+    f = open(csv_path, "w", newline="")
+    w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+    w.writeheader()
+    load = []
+    t0 = time.time()
+    stop = {"x": False}
+    signal.signal(signal.SIGINT, lambda *_: stop.update(x=True))
+    signal.signal(signal.SIGTERM, lambda *_: stop.update(x=True))
+    while time.time() - t0 < secs and not stop["x"]:
+        s = read_sensors()
+        load.append(s)
+        row = {"seconds": int(time.time() - t0), "cpu_mhz": int(cpu_mhz())}
+        row.update({k: ("%.3f" % v) for k, v in s.items()})
+        w.writerow(row)
+        f.flush()
+        os.fsync(f.fileno())
+        temps = [v for k, v in s.items() if kind(k) == "temp"]
+        print("\r[%3d%%] %4ds  CPU %4d MHz%s   " % (100 * (time.time() - t0) / secs, time.time() - t0, cpu_mhz(),
+                                                     ("  temp max %.0f C" % max(temps)) if temps else ""), end="")
+        sys.stdout.flush()
+        time.sleep(2)
+    print()
+    # ---- stop the load ----
+    for p in procs:
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+        except Exception:
+            pass
+    for p in procs:
+        try:
+            p.wait(timeout=15)
+        except Exception:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except Exception:
+                pass
+    f.close()
+    say("Load ended after %d s%s." % (time.time() - t0, " (stopped by you)" if stop["x"] else ""))
+
+    # ---- analysis ----
+    problems = []
+    say()
+    say("---------------- SENSORS (idle -> load) ----------------")
+    allk = sorted({k for s in load for k in s} | set(keys))
+    for k in allk:
+        vs = [s[k] for s in load if k in s]
+        if not vs:
+            continue
+        kd, name = kind(k), k.replace("|", " / ")
+        base = idle_avg.get(k)
+        lo, hi, av = min(vs), max(vs), sum(vs) / len(vs)
+        if kd == "voltage":
+            nom = nominal(base if base else av)
+            extra = ""
+            if nom:
+                dev = (lo - nom) / nom * 100
+                sag = ((base - lo) / base * 100) if base else 0
+                extra = "  nominal %.1f V: minimum %+.1f%%" % (nom, dev)
+                if abs(dev) > 5 or abs((hi - nom) / nom * 100) > 5:
+                    extra += "  <-- OUTSIDE +-5% (ATX limit)"
+                    problems.append("%s outside the ATX tolerance (+-5%%): min %.3f / max %.3f V" % (name, lo, hi))
+                elif sag > 3:
+                    extra += "  <-- %.1f%% drop under load" % sag
+                    problems.append("%s dropped %.1f%% under load" % (name, sag))
+            say("  [volt]   %-46s idle %7.3f  load min %7.3f  max %7.3f V%s" % (name[:46], base or 0, lo, hi, extra))
+        elif kd == "temp":
+            say("  [temp]   %-46s idle %5.1f  load max %5.1f C%s" % (name[:46], base or 0, hi, "  <-- VERY HOT" if hi >= 95 else ""))
+            if hi >= 95:
+                problems.append("%s reached %.0f C" % (name, hi))
+        elif kd == "fan":
+            say("  [fan]    %-46s idle %5.0f  load min %5.0f max %5.0f RPM" % (name[:46], base or 0, lo, hi))
+            if (base or 0) > 300 and lo < 100:
+                problems.append("%s stopped during the test" % name)
+        else:
+            say("  [%s] %-46s min %.2f max %.2f" % (kd[:7], name[:46], lo, hi))
+    if not allk:
+        say("  (no sensor read)")
+
+    say()
+    say("---------------- KERNEL LOG during the test ----------------")
+    new = [l for l in sh(["dmesg"]).splitlines() if l not in dm_before and PAT.search(l)]
+    if new:
+        for l in new[:40]:
+            say("  " + l[:170])
+        problems.append("%d suspicious kernel message(s) (see above)" % len(new))
+    else:
+        say("  no new hardware error message.")
+    thr = throttle_total() - thr0
+    say("  CPU thermal throttling during the test: %s" % ("none" if thr <= 0 else "%d event(s)" % thr))
+    if thr > 0:
+        problems.append("CPU lowered its frequency because of temperature (%d events): check the cooler/thermal paste" % thr)
+    if shutil.which("ras-mc-ctl"):
+        say()
+        say("---------------- rasdaemon (memory/CPU/PCIe errors) ----------------")
+        r = sh(["ras-mc-ctl", "--summary"], 20).strip()
+        e = sh(["ras-mc-ctl", "--errors"], 20).strip()
+        say(r[:900] if r else "  (no summary)")
+        if e and "No ... errors" not in e and not re.search(r"^No .*errors", e, re.M | re.I):
+            say(e[:900])
+            problems.append("rasdaemon recorded errors (see above)")
+
+    say()
+    say("================================ RESULT =================================")
+    if problems:
+        say("SUSPICIOUS - %d sign(s):" % len(problems))
+        for p in problems:
+            say("  * " + p)
+        say("This POINTS to the power supply, cooling, memory or motherboard, but does not identify the cause by itself. Repeat without the GPU (--no-gpu)")
+        say("and without the memory (--no-ram) to isolate it, and confirm the supply with a multimeter/PSU tester or by swapping in a good one.")
+    else:
+        say("No sign of a problem at this load (%d min)." % round(a.minutes))
+        say("THIS DOES NOT PROVE the supply is good: a supply may fail only with a higher load (video card + disk together) or over time.")
+        say("Repeat for longer (-t 30) and with -d pointing to a real disk if the problem shows up when the computer is loaded.")
+    say("Sheet: %s" % csv_path)
+    say("Report: %s" % rep_path)
+    with open(rep_path, "w") as rf:
+        rf.write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

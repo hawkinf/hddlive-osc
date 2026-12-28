@@ -1,0 +1,50 @@
+# HDDLive - what is new in each version
+
+Numbering: MAJOR.MINOR.PATCH. MAJOR = new system base (1 = Xubuntu 20.04, 2 = Xubuntu 24.04);
+MINOR = new programs or features; PATCH = fixes only.
+Versions up to 2.4.0 were numbered afterwards, in the order they came out.
+
+## 2.5.0 - 2026-12-28
+New
+ * HDDLive now has a version number: in the file name, the boot menu, the USB stick label, the self-test
+   and the hddlive-version command ("Version and what's new" shortcut).
+ * Double Commander (administrator), to open recovered files that were written as root.
+ * Hardware test assistant (hddlive-tests): 24 tests with a card, a result and a report; 12 test folders
+   (screen, video card, motherboard, CPU, RAM, input, audio, battery, network, power supply, optical, USB).
+ * On-screen keyboard, mouse, USB and power supply stress tests; hddlive-vmboot (boots a clone in a VM without writing).
+ * Offline Windows registry, ClamAV, sedutil, APFS, Boot-Repair; OpenCode and Codex CLI (open source AI assistants).
+ * hddlive-check-shortcuts checks the icon, program and permission of every shortcut.
+Fixed
+ * Programs that need administrator rights now ask for the password in a window and say so when they fail
+   (R-Studio, R-Linux, UFS Explorer, GParted, GSmartControl, Guymager, QPhotoRec, wxHexEditor and others).
+ * UFS Explorer, CuteCom, QpxTool, HardInfo and USBView were opened without permission to see the hardware.
+ * 14 help shortcuts ran part of their text as a command; opening "Turn on SSH" turned SSH on.
+ * "Disable Screensaver" turned the screensaver back on when it closed.
+ * dvdisaster had no window; xsensors closed silently on a PC without sensors.
+ * Missing or generic icons on about 100 shortcuts.
+Updated
+ * OpenSuperClone 2.6.0 final (driver 2.6.9), kernel 7.0.0-56, R-Studio 5.5.191869, Double Commander 1.2.13,
+   nvme-cli 3.3, xfsprogs 7.3.0, partclone 0.3.56, cryptsetup 2.8.9, exfatprogs 1.4.5, rclone 1.76.1,
+   dvdisaster 0.79.10-pl6, Firefox 162.0.2.
+ * ntfs-3g 2026.12.17: fixes bugs that could corrupt compressed files.
+ * Codex CLI 0.180.0, OpenCode 2.6.7.
+
+## 2.4.0 - 2026-11-09
+ * Internal version, not published. Everything in it is listed under 2.5.0.
+
+## 2.3.0 - 2026-11-08
+ * Kernel 7.0.0-42, Firefox 159, Double Commander 1.2.11, nvme-cli 3.2, btrfs-progs 7.3, partclone 0.3.52.
+ * RDP remote access (hddlive-rdp, off by default), wimtools, hashdeep, dvdisaster, KDiskMark, btop, VMFS.
+
+## 2.2.0 - 2026-10-29
+ * Graphical installer that coexists with Windows.
+ * Fixed desktop order and peripheral tests in 9 categories.
+
+## 2.1.0 - 2026-10-22
+ * Install to disk (BIOS and UEFI), "persistent" boot menu entry and the first English edition.
+
+## 2.0.0 - 2026-10-21
+ * New base: Xubuntu 24.04.5 with kernel 7.0 and OpenSuperClone 2.6.0-alpha1.
+
+## 1.x - 2026-10-20 to 2026-10-29
+ * Xubuntu 20.04.6 base: first ISO with OpenSuperClone (1.0.0), up to 1.5.0 with the peripheral kit.

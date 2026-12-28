@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# hddlive-mousetest - mouse / touchpad tester (works without internet).
+# Buttons (left, middle, right, side 1 and 2) turn GREEN once tested; the wheel shows the turns up and down;
+# counts FALSE double-clicks (two clicks of the same button in less than 60 ms: worn microswitch) and measures the refresh rate (polling).
+import time
+import tkinter as tk
+
+root = tk.Tk()
+root.title("HDDLive - mouse test")
+root.configure(background="#1d2026")
+
+BTN = {1: "Left", 2: "Middle (wheel)", 3: "Right", 8: "Side 1 (back)", 9: "Side 2 (forward)"}
+COL_IDLE, COL_SEEN, COL_DOWN = "#3a3f47", "#2e9e4f", "#f2c744"
+state = {"seen": set(), "down": set(), "count": {b: 0 for b in BTN}, "last": {}, "fake": {b: 0 for b in BTN},
+         "dbl": 0, "up": 0, "dn": 0, "motion": 0, "hz": 0, "maxhz": 0, "t0": time.time(), "tail": []}
+
+left = tk.Frame(root, background="#1d2026")
+left.pack(side="left", padx=12, pady=12, anchor="n")
+labels = {}
+for b, name in BTN.items():
+    lb = tk.Label(left, text=name, width=22, height=2, background=COL_IDLE, foreground="white", font=("sans", 10, "bold"))
+    lb.pack(pady=3)
+    labels[b] = lb
+wheel = tk.Label(left, text="Wheel: 0 up / 0 down", width=22, height=2, background=COL_IDLE, foreground="white",
+                 font=("sans", 10, "bold"))
+wheel.pack(pady=3)
+info = tk.StringVar()
+tk.Label(left, textvariable=info, background="#1d2026", foreground="#e8e8e8", font=("monospace", 9), justify="left",
+         anchor="w").pack(pady=8)
+
+cv = tk.Canvas(root, width=620, height=420, background="#101318", highlightthickness=1, highlightbackground="#555")
+cv.pack(side="left", padx=(0, 12), pady=12)
+cv.create_text(310, 14, text="Move the mouse here: the trail shows failures (jumps, freezes). Click to test.", fill="#8fb8ff",
+               font=("sans", 9))
+cv.create_text(310, 406, text="Test area: move in circles; the trail must be continuous and smooth.", fill="#667", font=("sans", 8))
+prev = {"x": None, "y": None}
+
+
+def update_info():
+    st = state
+    fake = sum(st["fake"].values())
+    info.set("Refresh rate: %d Hz (maximum %d Hz)\nClicks  L:%d M:%d R:%d\nDouble-click:        %d\nFALSE double-click:  %d%s" % (
+        st["hz"], st["maxhz"], st["count"][1], st["count"][2], st["count"][3], st["dbl"], fake,
+        "  <-- suspicious microswitch" if fake else ""))
+
+
+def color(b):
+    labels[b].configure(background=COL_DOWN if b in state["down"] else (COL_SEEN if b in state["seen"] else COL_IDLE))
+
+
+def press(e):
+    b = e.num
+    if b in (4, 5) or isinstance(e.widget, tk.Button):      # the wheel has its own handler; the Reset/Quit buttons do not count
+        return
+    if b not in BTN:
+        BTN[b] = "Button %d" % b
+        state["count"][b] = 0
+        state["fake"][b] = 0
+        labels[b] = tk.Label(left, text=BTN[b], width=22, height=2, background=COL_IDLE, foreground="white",
+                             font=("sans", 10, "bold"))
+        labels[b].pack(pady=3)
+    now = time.time()
+    last = state["last"].get(b)
+    if last is not None and now - last < 0.06:
+        state["fake"][b] += 1
+    state["last"][b] = now
+    state["count"][b] += 1
+    state["down"].add(b)
+    state["seen"].add(b)
+    color(b)
+    update_info()
+
+
+def release(e):
+    state["down"].discard(e.num)
+    if e.num in labels:
+        color(e.num)
+
+
+def dbl(_e):
+    state["dbl"] += 1
+    update_info()
+
+
+def wheel_ev(e):
+    d = getattr(e, "delta", 0)
+    up = (e.num == 4) if e.num in (4, 5) else d > 0
+    state["up" if up else "dn"] += 1
+    wheel.configure(text="Wheel: %d up / %d down" % (state["up"], state["dn"]),
+                    background=COL_SEEN if state["up"] and state["dn"] else COL_DOWN)
+
+
+def motion(e):
+    state["motion"] += 1
+    if prev["x"] is not None:
+        cv.create_line(prev["x"], prev["y"], e.x, e.y, fill="#58d68d", width=2)
+    prev["x"], prev["y"] = e.x, e.y
+
+
+def tick():
+    state["hz"] = state["motion"]
+    state["maxhz"] = max(state["maxhz"], state["hz"])
+    state["motion"] = 0
+    update_info()
+    root.after(1000, tick)
+
+
+def reset():
+    for b in list(BTN):
+        state["count"][b] = 0
+        state["fake"][b] = 0
+        state["last"].pop(b, None)
+    state.update(seen=set(), down=set(), dbl=0, up=0, dn=0, maxhz=0)
+    for b in list(labels):
+        color(b)
+    wheel.configure(text="Wheel: 0 up / 0 down", background=COL_IDLE)
+    cv.delete("all")
+    prev.update(x=None, y=None)
+    update_info()
+
+
+bar = tk.Frame(left, background="#1d2026")
+bar.pack(pady=6)
+tk.Button(bar, text="Reset", command=reset, width=9).pack(side="left", padx=4)
+tk.Button(bar, text="Quit", command=root.destroy, width=9).pack(side="left", padx=4)
+
+for ev, fn in (("<ButtonPress>", press), ("<ButtonRelease>", release), ("<Double-Button-1>", dbl), ("<Button-4>", wheel_ev),
+               ("<Button-5>", wheel_ev), ("<MouseWheel>", wheel_ev)):
+    root.bind_all(ev, fn)
+cv.bind("<Motion>", motion)
+update_info()
+root.after(1000, tick)
+root.mainloop()

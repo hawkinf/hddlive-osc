@@ -33,7 +33,7 @@ bash "$BUILD_ROOT/build/06-bootmenus.sh"
 make_md5() { ( cd "$ISO_SRC" && find . -type f -not -name md5sum.txt -not -path './boot.catalog' -print0 | sort -z | xargs -0 md5sum > md5sum.txt ); }
 build_iso() {
   rm -f "$OUT/$NEW_ISO_NAME"
-  xorriso -as mkisofs -r -V "HDDLive 24.04.5" -J -joliet-long -cache-inodes -iso-level 3 \
+  xorriso -as mkisofs -r -V "HDDLive $HDDLIVE_VERSION $HDDLIVE_EDITION" -J -joliet-long -cache-inodes -iso-level 3 \
     --grub2-mbr "$BUILD_ROOT/grub-mbr.img" --protective-msdos-label \
     -partition_cyl_align off -partition_offset 16 --mbr-force-bootable \
     -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b "$BUILD_ROOT/efi-part.img" -appended_part_as_gpt \

@@ -13,7 +13,12 @@ export OUT="$BUILD_ROOT/out"
 export LOGS="$BUILD_ROOT/logs"
 export BASE_ISO="$DL/xubuntu-24.04.5-desktop-amd64.iso"
 export OLD_ISO="$DL/xubuntu-hddlive-x64.iso"
-export NEW_ISO_NAME="hddlive-osc-24.04.5-amd64.iso"
+# product version: single source = build/VERSION
+HDDLIVE_VERSION=$(tr -d '[:space:]' < "$BUILD_ROOT/build/VERSION"); export HDDLIVE_VERSION
+[[ "$HDDLIVE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid VERSION: '$HDDLIVE_VERSION'" >&2; exit 1; }
+export HDDLIVE_EDITION="EN"
+export HDDLIVE_BASE="Xubuntu 24.04.5"
+export NEW_ISO_NAME="hddlive-$HDDLIVE_VERSION-EN-amd64.iso"
 mkdir -p "$LOGS" "$OUT"
 
 log() { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOGS/build.log"; }

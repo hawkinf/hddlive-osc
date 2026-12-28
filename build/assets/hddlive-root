@@ -1,0 +1,42 @@
+#!/bin/bash
+# hddlive-root: opens a program as administrator (root) from a graphical shortcut.   Usage:  hddlive-root PROGRAM [arguments]
+# Why it exists: "Exec=sudo program" without a terminal only works in the live system (sudo without a password). On the INSTALLED system and
+# over RDP sudo asks for a password, there is nowhere to type it and the shortcut dies silently. Here the password is asked in a window and,
+# if the program fails to open, the error is shown.
+[ $# -gt 0 ] || { echo "Usage: hddlive-root PROGRAM [arguments]"; exit 2; }
+
+# askpass mode: sudo itself calls this script (SUDO_ASKPASS) to get the password
+if [ -n "${HDDLIVE_ASKPASS:-}" ]; then
+  exec zenity --password --title="Administrator password" 2>/dev/null
+fi
+
+fail() { if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null; then zenity --error --no-markup --width=520 --title="$NAME" --text="$1" 2>/dev/null; else echo "$1" >&2; fi; }
+NAME=$(basename "$1")
+command -v "$1" >/dev/null 2>&1 || PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin" command -v "$1" >/dev/null 2>&1 || { fail "Program not found: $1"; exit 127; }
+[ "$(id -u)" -eq 0 ] && exec "$@"
+
+# X11: root needs to know which display to use and with which authorization
+ENVV=(DISPLAY="${DISPLAY:-}" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" LANG="${LANG:-C.UTF-8}" QT_X11_NO_MITSHM=1)   # MITSHM: Qt as root on another user's display opens blank
+if sudo -n true 2>/dev/null; then S=(sudo -n)
+elif [ -t 0 ]; then S=(sudo)
+else
+  # checks the password BEFORE opening the program (tells "wrong/cancelled password" from "program failed")
+  export SUDO_ASKPASS="$ME"
+  HDDLIVE_ASKPASS=1 sudo -A -v 2>/dev/null || { fail "Wrong or cancelled password. $NAME needs administrator rights and was not opened."; exit 1; }
+  # the credential cached by sudo may not apply without a terminal: -A asks again only if needed
+  export HDDLIVE_ASKPASS=1; S=(sudo -A)
+fi
+[ -t 0 ] && exec "${S[@]}" env "${ENVV[@]}" "$@"
+
+LOG=$(mktemp "/tmp/hddlive-root-$NAME.XXXXXX.log"); T0=$SECONDS
+"${S[@]}" env -u HDDLIVE_ASKPASS -u SUDO_ASKPASS "${ENVV[@]}" "$@" >"$LOG" 2>&1; RC=$?
+unset HDDLIVE_ASKPASS
+# exited with an error right away = did not open: shows the reason (a normal close after use stays quiet)
+# (130/137/143 = ended from outside or by the user: not a failure to open)
+case $RC in 0|130|137|143) exit $RC;; esac
+if [ $((SECONDS - T0)) -lt 8 ]; then fail "$NAME did not open (code $RC).
+
+$(sed 's/\x1b\[[0-9;]*m//g' "$LOG" | tail -n 12 | cut -c1-300)
+
+Full log: $LOG"; fi
+exit $RC

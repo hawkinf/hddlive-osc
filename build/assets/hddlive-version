@@ -1,0 +1,43 @@
+#!/bin/bash
+# hddlive-version: shows the HDDLive version, what is new and the version of the main programs.
+REL=/etc/hddlive-release; LOG=/usr/share/hddlive/CHANGELOG.txt
+[ -r "$REL" ] && . "$REL" || { echo "hddlive-version: $REL is missing" >&2; exit 1; }
+header() {
+  echo "HDDLive $HDDLIVE_VERSION  ($HDDLIVE_EDITION)"
+  echo "Built on: $HDDLIVE_BUILD_DATE   Base: $HDDLIVE_BASE   Kernel: $(uname -r)"
+}
+deb() { dpkg-query -W -f='${Version}' "$1" 2>/dev/null; }
+num() { timeout 15 "$@" 2>&1 </dev/null | grep -oEm1 '[0-9]+\.[0-9]+[0-9A-Za-z.-]*' | head -1; }   # first version number the program prints
+row() { [ -n "$2" ] || return 0; printf '  %-24s %s\n' "$1" "${2:--}"; }
+programs() {
+  echo "Main programs:"
+  row OpenSuperClone "$(deb opensuperclone)"
+  row "GNU ddrescue" "$(num ddrescue --version)"
+  row TestDisk/PhotoRec "$(num testdisk --version)"
+  row R-Studio "$(deb rstudio)"
+  row R-Linux "$(deb rlinux)"
+  row smartmontools "$(num smartctl --version)"
+  row nvme-cli "$(num nvme version)"
+  row hdparm "$(num hdparm -V)"
+  row partclone "$(num partclone.extfs --version)"
+  row cryptsetup "$(num cryptsetup --version)"
+  row "Sleuth Kit" "$(num mmls -V)"
+  row "Double Commander" "$(cat /opt/doublecmd/.hddlive-version 2>/dev/null)"
+  row rclone "$(num rclone version)"
+  row Firefox "$(deb firefox)"
+  row "Claude Desktop" "$(deb claude-desktop)"
+  row ChatGPT "$(deb chatgpt)"
+  row OpenCode "$(deb opencode)"
+  row "Claude Code" "$(num claude --version)"
+  row "Codex CLI" "$(num codex --version)"
+  row "Grok Build" "$(num grok --version)"
+}
+case "${1:-}" in
+  "") header; echo; echo "What is new: hddlive-version --changelog   Programs: hddlive-version --programs";;
+  --short) echo "$HDDLIVE_VERSION";;
+  --changelog) cat "$LOG";;
+  --programs) header; echo; programs;;
+  --view) f=$(mktemp); echo "Reading the program versions..."; { header; echo; echo "(arrows scroll, q closes)"; echo; programs; echo; cat "$LOG"; } > "$f"; less "$f"; rm -f "$f";;
+  --check) [ -n "$HDDLIVE_EDITION" ] && [ -n "$HDDLIVE_BUILD_DATE" ] && grep -q "^## $HDDLIVE_VERSION " "$LOG";;
+  *) echo "Usage: hddlive-version [--short | --changelog | --programs | --view]"; [ "$1" = --help ] || [ "$1" = -h ];;
+esac

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# hddlive-kbtest - keyboard tester (works without internet).
+# Each key turns YELLOW while pressed and GREEN once it has been tested. Keys that stay gray = never arrived
+# (faulty key, dirt, or the keyboard does not have that key). It also shows how many simultaneous keys the keyboard accepts (ghosting).
+# The labels follow the keyboard layout in use (through xmodmap). Global Xfce keys (PrtSc, volume, brightness) may not reach this window:
+# for those use  sudo evtest  or  xev.
+import subprocess
+import tkinter as tk
+
+PAD = 4
+GAPKEY = ("", None, 1.0)
+
+
+def K(label, code, w=1.0):
+    return (label, code, w)
+
+
+def G(w):
+    return ("", None, w)
+
+
+def seq(labels, first):
+    return [K(l, first + i) for i, l in enumerate(labels)]
+
+
+ROWS = [
+    [K("Esc", 9), G(1)] + seq(["F1", "F2", "F3", "F4"], 67) + [G(.5)] + seq(["F5", "F6", "F7", "F8"], 71) + [G(.5)] +
+    [K("F9", 75), K("F10", 76), K("F11", 95), K("F12", 96), G(.5), K("PrtSc", 107), K("ScrLk", 78), K("Pause", 127)],
+    [K("`", 49)] + seq(list("1234567890"), 10) + [K("-", 20), K("=", 21), K("Backspace", 22, 2), G(.5),
+                                                   K("Ins", 118), K("Home", 110), K("PgUp", 112), G(.5),
+                                                   K("Num", 77), K("/", 106), K("*", 63), K("-", 82)],
+    [K("Tab", 23, 1.5)] + seq(list("QWERTYUIOP"), 24) + [K("[", 34), K("]", 35), K("Enter", 36, 1.5), G(.5),
+                                                          K("Del", 119), K("End", 115), K("PgDn", 117), G(.5),
+                                                          K("7", 79), K("8", 80), K("9", 81), K("+", 86)],
+    [K("Caps", 66, 1.75)] + seq(list("ASDFGHJKL"), 38) + [K(";", 47), K("'", 48), K("\\", 51, 2.25), G(.5), G(3), G(.5),
+                                                           K("4", 83), K("5", 84), K("6", 85)],
+    [K("Shift", 50, 1.25), K("<>", 94)] + seq(list("ZXCVBNM"), 52) + [K(",", 59), K(".", 60), K("/", 61), K("/?", 97),
+                                                                       K("Shift", 62, 1.75), G(.5), G(1), K("^", 111), G(1), G(.5),
+                                                                       K("1", 87), K("2", 88), K("3", 89), K("Ent", 104)],
+    [K("Ctrl", 37, 1.25), K("Win", 133, 1.25), K("Alt", 64, 1.25), K("", 65, 6.25), K("AltGr", 108, 1.25), K("Win", 134, 1.25),
+     K("Menu", 135, 1.25), K("Ctrl", 105, 1.25), G(.5), K("<", 113), K("v", 116), K(">", 114), G(.5), K("0", 90, 2), K(".", 91),
+     K(",", 129)],
+]
+
+NAMES = {"Escape": "Esc", "BackSpace": "Backsp", "Return": "Enter", "Caps_Lock": "Caps", "Shift_L": "Shift", "Shift_R": "Shift",
+         "Control_L": "Ctrl", "Control_R": "Ctrl", "Alt_L": "Alt", "Alt_R": "AltGr", "ISO_Level3_Shift": "AltGr",
+         "Super_L": "Win", "Super_R": "Win", "Menu": "Menu", "space": "", "Prior": "PgUp", "Next": "PgDn", "Insert": "Ins",
+         "Delete": "Del", "Print": "PrtSc", "Scroll_Lock": "ScrLk", "Num_Lock": "Num", "KP_Add": "+", "KP_Subtract": "-",
+         "KP_Multiply": "*", "KP_Divide": "/", "KP_Enter": "Ent", "KP_Decimal": ".", "KP_Separator": ",", "KP_Home": "7",
+         "KP_Up": "8", "KP_Prior": "9", "KP_Left": "4", "KP_Begin": "5", "KP_Right": "6", "KP_End": "1", "KP_Down": "2",
+         "KP_Next": "3", "KP_Insert": "0", "KP_Delete": ".", "Up": "^", "Down": "v", "Left": "<", "Right": ">",
+         "grave": "`", "minus": "-", "equal": "=", "bracketleft": "[", "bracketright": "]", "semicolon": ";",
+         "apostrophe": "'", "backslash": "\\", "comma": ",", "period": ".", "slash": "/", "ccedilla": "Ç", "dead_acute": "´",
+         "dead_tilde": "~", "dead_grave": "`", "dead_circumflex": "^", "less": "<", "Tab": "Tab", "Home": "Home", "End": "End",
+         "ISO_Left_Tab": "Tab", "Pause": "Pause", "Break": "Pause", "XF86Menu": "Menu"}
+
+
+def layout_labels():
+    """code -> key label in the layout in use (xmodmap -pke). Empty if xmodmap is missing."""
+    out = {}
+    try:
+        txt = subprocess.run(["xmodmap", "-pke"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return out
+    for ln in txt.splitlines():
+        p = ln.split()
+        if len(p) >= 4 and p[0] == "keycode" and p[2] == "=":
+            ks = p[3]
+            if ks == "NoSymbol":
+                continue
+            lab = NAMES.get(ks, ks.upper() if len(ks) == 1 else ks[:6])
+            out[int(p[1])] = lab
+    return out
+
+
+root = tk.Tk()
+root.title("HDDLive - keyboard test")
+root.configure(background="#1d2026")
+LAB = layout_labels()
+rows_w = max(sum(k[2] for k in r) for r in ROWS)
+# width of a key in pixels: 46 on a large screen; shrinks to fit small screens (e.g. 1024 px)
+U = max(30, min(46, int((root.winfo_screenwidth() - 60) / rows_w)))
+W = int(rows_w * U) + 2 * PAD + 20
+H = len(ROWS) * U + 2 * PAD + 20
+cv = tk.Canvas(root, width=W, height=H, background="#1d2026", highlightthickness=0, takefocus=0)
+cv.pack(padx=10, pady=(10, 4))
+
+COL_IDLE, COL_SEEN, COL_DOWN = "#3a3f47", "#2e9e4f", "#f2c744"
+rects = {}                       # keycode -> (rectangle_id, text_id)
+for ri, row in enumerate(ROWS):
+    x = PAD + 10
+    y = PAD + 10 + ri * U
+    for lab, code, w in row:
+        wpx = int(w * U)
+        if code is not None:
+            r = cv.create_rectangle(x, y, x + wpx - PAD, y + U - PAD, fill=COL_IDLE, outline="#0f1115", width=2)
+            t = cv.create_text(x + (wpx - PAD) // 2, y + (U - PAD) // 2, text=LAB.get(code, lab) if lab else "", fill="white",
+                               font=("sans", 9, "bold"))
+            rects[code] = (r, t)
+        x += wpx
+
+info = tk.StringVar(value="Press the keys. Click here and use the keyboard: the window must have the focus.")
+tk.Label(root, textvariable=info, background="#1d2026", foreground="#e8e8e8", font=("monospace", 10), anchor="w",
+         justify="left").pack(fill="x", padx=12)
+extra = tk.StringVar(value="")
+tk.Label(root, textvariable=extra, background="#1d2026", foreground="#8fb8ff", font=("monospace", 9), anchor="w",
+         wraplength=W, justify="left").pack(fill="x", padx=12)
+
+seen, down, others = set(), set(), {}
+st = {"max": 0, "events": 0}
+
+
+def refresh(code):
+    if code in rects:
+        cv.itemconfigure(rects[code][0], fill=COL_DOWN if code in down else (COL_SEEN if code in seen else COL_IDLE))
+
+
+def summary(e, kind):
+    n = len(rects)
+    ok = len([c for c in seen if c in rects])
+    info.set("%s keycode=%d keysym=%s char=%r\nkeys tested: %d of %d in the drawing   |   pressed now: %d   |   maximum at the same time: %d   |   events: %d"
+             % (kind, e.keycode, e.keysym, e.char if e.char and e.char.isprintable() else "", ok, n, len(down), st["max"], st["events"]))
+    if others:
+        extra.set("Keys outside the drawing: " + "  ".join("%s(%d)" % (v, k) for k, v in sorted(others.items())))
+
+
+def on_press(e):
+    st["events"] += 1
+    c = e.keycode
+    down.add(c)
+    seen.add(c)
+    st["max"] = max(st["max"], len(down))
+    if c not in rects:
+        others[c] = e.keysym
+    refresh(c)
+    summary(e, "PRESS  ")
+    return "break"
+
+
+def on_release(e):
+    st["events"] += 1
+    down.discard(e.keycode)
+    refresh(e.keycode)
+    summary(e, "RELEASE")
+    return "break"
+
+
+def reset():
+    seen.clear()
+    down.clear()
+    others.clear()
+    st.update(max=0, events=0)
+    for c in rects:
+        refresh(c)
+    info.set("Reset. Press the keys.")
+    extra.set("")
+    root.focus_force()
+
+
+bar = tk.Frame(root, background="#1d2026")
+bar.pack(pady=8)
+tk.Button(bar, text="Reset", command=reset, takefocus=0, width=10).pack(side="left", padx=6)
+tk.Button(bar, text="Quit", command=root.destroy, takefocus=0, width=10).pack(side="left", padx=6)
+for ev, fn in (("<KeyPress>", on_press), ("<KeyRelease>", on_release)):
+    root.bind(ev, fn)
+root.after(200, root.focus_force)
+root.mainloop()
