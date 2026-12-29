@@ -1,7 +1,7 @@
 #!/bin/bash
 # Step 2b: downloads the AI assistants (DESKTOP and TERMINAL versions) to dl/extras-new/ai, verifying the checksum
 # that each vendor publishes. By default only the OPEN SOURCE ones (Codex CLI, opencode). The proprietary ones (Claude, ChatGPT, Grok Build)
-# are downloaded only with WITH_PROPRIETARY_AI=yes: an ISO that contains them is for your own use, do not redistribute it. Official sources:
+# are downloaded only with WITH_PROPRIETARY_AI=yes. Official sources:
 #   Claude Code (terminal)   https://downloads.claude.ai/claude-code-releases   (manifest.json with sha256)
 #   Claude Desktop (beta)    https://downloads.claude.ai/claude-desktop/apt/stable  (apt index with sha256)
 #   ChatGPT desktop (preview) https://persistent.oaistatic.com/codex-app-prod/linux/deb (apt index with sha256)

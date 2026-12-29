@@ -39,7 +39,7 @@ Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer versio
 | Entry | What it is for |
 |---|---|
 | **HDDLive – Try without installing** | normal boot |
-| **disable ataX** | press `e`, replace `X` with the port number (`libata.force=1:disable` disables `ata1`): prevents Linux from even touching a faulty HDD that hangs the boot |
+| **disable ATA1** to **ATA4**, **disable SEVERAL ATA ports** | direct entries for one port; the submenu marks any combination of ATA1 to ATA8 (ENTER marks/unmarks, then START), using `libata.force`: prevents Linux from even touching a faulty HDD that hangs the boot |
 | **load into RAM** (`toram`) | copies the image to RAM; afterwards you can **remove the USB stick/DVD** |
 | **safe graphics** (`nomodeset`) | problematic video cards |
 | **Check disc for defects** | verifies the medium's `md5sum.txt` |

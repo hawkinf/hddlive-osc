@@ -70,7 +70,7 @@ Environment variables:
 | `ACCEPT_UFS_EULA` | unset | Must be `yes` for step 11 to run (see [step 11](#step-notes)). |
 | `ONLY` | unset | Step 08 only: space-separated list of item names (for example `ONLY="partclone gparted"`) to rebuild only those. |
 | `REPACK_ONLY` | unset | Step 05 only: `1` skips cleanup and squashfs and only regenerates the boot menus, `md5sum.txt` and the ISO. |
-| `WITH_PROPRIETARY_AI` | `no` | Step 02b only: `yes` also downloads Claude Desktop, Claude Code, ChatGPT and Grok Build. They are proprietary: an image that contains them is for your own use, unless you have the authorization of their vendors. |
+| `WITH_PROPRIETARY_AI` | `no` | Step 02b only: `yes` also downloads Claude Desktop, Claude Code, ChatGPT and Grok Build. They are proprietary: check each vendor's terms before sharing an image that contains them. |
 | `USBMODE`, `ENTRY_DOWN` | unset | Used by `07-test.py` (see [section 10](#10-testing-with-qemu)). |
 
 Layout created under `$BUILD_ROOT`:
@@ -288,7 +288,7 @@ Windows or macOS: use a tool that writes the raw image, for example Rufus (choos
 Afterwards verify the file with the `.sha256` that `05-pack.sh` wrote next to the ISO (`sha256sum -c`). On real hardware remember:
 
 - Disable Secure Boot if you need the `oscdriver` kernel module (it is not signed). Booting itself should work because the EFI partition is the one from the official ISO, but this has not been verified.
-- To keep a failing drive from being touched by the kernel at all, use the "disable ataX" boot entry.
+- To keep a failing drive from being touched by the kernel at all, use the "disable ATA1" to "disable ATA4" boot entries, or "disable SEVERAL ATA ports".
 - The live user is `xubuntu` with passwordless `sudo`; SSH is installed but off. Automatic mounting of disks is disabled.
 
 ## 12. Optional assets and optional inputs

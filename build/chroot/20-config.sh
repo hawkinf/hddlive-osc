@@ -424,7 +424,7 @@ SAFETY FOR FAILING DISKS (already configured in this image)
  - Automatic mounting of disks is OFF (udev rule 99-disable-udisk-automount). Mount only what you need (preferably -o ro).
  - Software RAID (mdadm) is NOT assembled by itself. Use:  sudo mdadm --assemble --scan --readonly
  - smartd (background SMART monitor), ZFS auto-import, multipath and automatic updates are disabled.
- - Boot menu: "disable ataX" (edit X: libata.force=1:disable turns off port ata1) keeps Linux from touching the bad drive.
+ - Boot menu: "disable ATA1" to "disable ATA4", or "disable SEVERAL ATA ports" to mark more than one, keeps Linux from touching the bad drive.
  - Boot menu: "load into RAM" lets you remove the USB stick/DVD after starting.
 
 OPENSUPERCLONE
@@ -462,6 +462,9 @@ XDK=/etc/skel/.config/xfce4/desktop; mkdir -p "$XDK"
     echo "[$k]"; echo "row=$((i % 6))"; echo "col=$((i / 6))"; echo; i=$((i + 1))
   done; } > "$XDK/icons.screen.latest.rc"
 grep -c '^\[/home\|^\[Trash' "$XDK/icons.screen.latest.rc" | sed 's/^/icons placed: /'
+
+# On a system set to another language xdg-user-dirs would create a new, empty desktop folder and hide the shortcuts (in ~/Desktop): pin only this folder
+mkdir -p /etc/skel/.config; echo 'XDG_DESKTOP_DIR="$HOME/Desktop"' > /etc/skel/.config/user-dirs.dirs
 
 # --- udev rule that disables disk automounting (was never installed in the old ISO) ---
 cat > /etc/udev/rules.d/99-disable-udisk-automount.rules <<'EOF'

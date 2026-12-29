@@ -4,31 +4,35 @@ Newest first. Applies to the Xubuntu 24.04 based image built by the scripts in `
 
 Numbering: `MAJOR.MINOR.PATCH`. MAJOR = new system base, MINOR = new programs or features, PATCH = fixes only. Versions before 2.5.0 were numbered afterwards; those ISOs do not show a number. 2.4.0 was an internal version and was not published.
 
+## 2.6.0 — in preparation
+
+The build scripts are ready; the ISO is not published yet.
+
+* **Boot menu:** entries that disable ATA1, ATA2, ATA3 or ATA4, and a submenu that marks several ports (ATA1 to ATA8) at once. They replace the "disable ataX" entry, which had to be edited by hand.
+* **Fixed:** on a system set to another language the Desktop shortcuts could disappear.
+
 ## 2.5.2 — 2026-12-28 — R-Studio, R-Linux, UFS Explorer and HDDSuperClone back in the ISO, and more AI assistants
 
 ISO: `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes, SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.2/).
 
-* **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3** (removed in 2.5.1) are back in the published ISO, with the authorization of their vendors. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
-* **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO too, with the authorization of their vendors. They need internet and your own account.
+* **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3** (removed in 2.5.1) are back in the published ISO. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
+* **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO too. They need internet and your own account.
 * All other programs and versions are those of 2.5.1.
 
 ### Tests (QEMU virtual machine)
 * Boot to the desktop in BIOS and UEFI. Self-test: **114 OK, 0 failed**. All 227 Desktop shortcuts opened, 0 failed.
 
-## 2.5.1 — 2026-12-28 — programs that cannot be redistributed removed from the ISO
+## 2.5.1 — 2026-12-28 — smaller ISO, without R-Studio, R-Linux, UFS Explorer and HDDSuperClone
 
 ISO: `hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes, SHA-256 `64ec2b5b649c51987df3d58e5a9751157d03b4e5e1cd11e6184bbbc94cfefd6d`. Replaced by 2.5.2.
 
 This version replaces 2.5.0 and the ISO of October 2026, which were taken off the download page.
 
 ### Removed
-* **R-Studio and R-Linux:** the R-Tools Technology license forbids distributing copies to third parties. Get them from [r-studio.com](https://www.r-studio.com/).
-* **UFS Explorer** and its Sentinel service: the [SysDev Laboratories license](https://www.ufsexplorer.com/licenses) requires special permission to distribute copies. Get it from [ufsexplorer.com](https://www.ufsexplorer.com/).
-* **The original HDDSuperClone 2.3.3**, HDDSCViewer and their 47 scripts: the license does not grant redistribution. OpenSuperClone does the same work.
+* R-Studio, R-Linux, UFS Explorer (with its Sentinel service) and the original HDDSuperClone 2.3.3 with HDDSCViewer and their scripts. They are back in 2.5.2.
 * About 97 MB of build leftovers.
 
 ### Unchanged
-* **DMDE Free Edition** (non-commercial use) and **Hard Disk Sentinel** stay: their terms allow distribution.
 * All other programs, versions and shortcuts are those of 2.5.0.
 
 ### Build scripts

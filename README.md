@@ -6,7 +6,7 @@
 
 Build scripts and documentation for **HDDLive**, a bootable live system for data recovery and disk cloning. It is a modern, fully scripted rebuild of the old "HDDLive" ISO (Xubuntu 18.04 + HDDSuperClone): **Xubuntu 24.04.5**, **kernel 7.0**, **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone)** (with its virtual-disk driver built through DKMS) and a large kit of cloning, recovery, forensic, RAID/crypto and diagnostics tools — most of them in their **newest upstream versions**.
 
-> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO with the authorization of their vendors. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
+> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
 
 ## What is this distribution?
 
@@ -27,7 +27,7 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 * **Newest tool versions** — ddrescue 1.30, smartmontools 7.5, nvme-cli 3.3, Sleuth Kit 4.15, btrfs-progs 7.3, xfsprogs 7.3, e2fsprogs 1.47.4, cryptsetup 2.8, mdadm 4.6, GParted 1.8, GSmartControl 2.0 and more; the distro versions stay installed as a fallback.
 * **Everything in one place** — cloning, imaging, file/partition recovery, forensics, RAID/LVM/LUKS/BitLocker/ZFS, SMART/NVMe diagnostics, hex editors, network upload (rclone/sshfs), plus launchers for the proprietary suites you license yourself.
 * **OpenSuperClone with a working virtual-disk driver** (DKMS, built for the image kernel) and its 65 ATA/Seagate/WD scripts; the stable 2.5.0 package is kept as a fallback.
-* **Safe by default** — no auto-mount, no RAID/ZFS/multipath auto-assembly, no screensaver/suspend/auto-updates, a `disable ataX` boot entry to keep Linux away from a bad drive, read-only recipes in the cheat sheets.
+* **Safe by default** — no auto-mount, no RAID/ZFS/multipath auto-assembly, no screensaver/suspend/auto-updates, boot entries that disable one or more ATA ports to keep Linux away from a bad drive, read-only recipes in the cheat sheets.
 * **Permanent install on demand** — a **graphical step-by-step installer** (Desktop shortcut "Install HDDLive to disk", or `sudo hddlive-installer`; text mode: `sudo hddlive-install`) that can erase a whole disk **or use just one partition and coexist with Windows** (GParted button, EFI partition reused, Windows listed in the GRUB menu); or keep it on the USB stick with persistence. See [docs/INSTALL-TO-DISK.md](docs/INSTALL-TO-DISK.md).
 * **Guided, discoverable desktop** — 11 numbered folders with 223 shortcuts that follow the recovery workflow, a launcher for every GUI and for the important terminal tools (it opens a terminal showing example commands), quick guides, and a self-test that checks about 110 things.
 * **Hardware test bench** — an assistant with 24 tests (screen, video card, motherboard, CPU, RAM, keyboard, mouse, audio, battery, network, power supply, optical, USB) that explains each test and writes a report.
@@ -56,7 +56,7 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 | **Hardware tests** | `hddlive-tests` assistant, keyboard/mouse/USB/power supply testers, fwts, psensor, stress-ng, glmark2/vkmark, QpxTool, TLP battery report |
 | **AI assistants** | Claude (desktop and terminal)\*, ChatGPT\*, Grok Build\*, OpenCode and Codex CLI; internet and your own account needed |
 | **Forensics** | Sleuth Kit 4.15, libewf, exiftool, yara, binwalk, hex editors, Autopsy (optional step) |
-| **Safety defaults** | no auto-mount, no RAID/ZFS auto-assembly, no screensaver/suspend, `disable ataX` boot entry, read-only recipes in the built-in cheat sheets |
+| **Safety defaults** | no auto-mount, no RAID/ZFS auto-assembly, no screensaver/suspend, boot entries that disable ATA ports, read-only recipes in the built-in cheat sheets |
 | **Desktop** | Xfce, English UI, 11 numbered Desktop folders that follow the bench workflow (Diagnose → Clone first → Recover → RAID/Encryption → Analyze → Repair → Scripts → Network → Utilities → Hardware tests → AI assistants), a launcher for every GUI tool and for the important CLI tools, quick guides, and a self-test (`hddlive-selftest`) |
 
 \* proprietary — downloaded by the scripts from the vendor, subject to the vendor's license (DMDE runs as Free Edition unless you enter your own license).
@@ -182,7 +182,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 | **ClamAV, ClamTk, hivexsh, reglookup, Boot-Repair** | Antivirus, offline Windows registry, boot repair |
 | **sedutil-cli, apfs-fuse** | Self-encrypting (Opal) drives; read macOS APFS |
 | **OpenCode** 2.6.7, **Codex CLI** 0.180.0 | Open source AI assistants, desktop and terminal |
-| **Claude Desktop** 20.3155.2, **Claude Code** 2.1.352, **ChatGPT** 26.1218, **Grok Build** 1.0.121 **$** | Proprietary AI assistants, included with the authorization of their vendors; you need your own account |
+| **Claude Desktop** 20.3155.2, **Claude Code** 2.1.352, **ChatGPT** 26.1218, **Grok Build** 1.0.121 **$** | Proprietary AI assistants; you need your own account |
 
 </details>
 
@@ -243,7 +243,7 @@ docs/BUILD.md     how the image is built, lessons learned, how to test
 ## Legal notes
 
 * **License of this repository:** MIT (scripts and documentation), see [LICENSE](LICENSE). Third-party software keeps its own licenses.
-* **Proprietary software** (DMDE, R-Studio, R-Linux, UFS Explorer, Hard Disk Sentinel, and the optional legacy HDDSuperClone 2.3.3) is **not** part of this repository. The scripts download it from the vendors; you must comply with each vendor's license/EULA. UFS Explorer's installer wizard is only automated if *you* set `ACCEPT_UFS_EULA=yes` after reading the EULA. The authorization of the vendors covers the ISO published by this project, not images built by other people: check each license before sharing yours. `REDISTRIBUTABLE=1` in step 04 leaves out R-Linux and the legacy HDDSuperClone; to leave out R-Studio and UFS Explorer, do not install them (steps 03 and 11). DMDE Free Edition is for non-commercial use.
+* **Proprietary software** (DMDE, R-Studio, R-Linux, UFS Explorer, Hard Disk Sentinel, and the optional legacy HDDSuperClone 2.3.3) is **not** part of this repository. The scripts download it from the vendors; you must comply with each vendor's license/EULA. UFS Explorer's installer wizard is only automated if *you* set `ACCEPT_UFS_EULA=yes` after reading the EULA. If you share an image you built, check each license first. `REDISTRIBUTABLE=1` in step 04 leaves out R-Linux and the legacy HDDSuperClone; to leave out R-Studio and UFS Explorer, do not install them (steps 03 and 11). DMDE Free Edition is for non-commercial use.
 * **Trademarks:** Ubuntu, Xubuntu and Firefox are trademarks of their owners. If you publish an image built from this repository, give it your own name.
 * **GPL:** the image contains GPL software; if you distribute an image, you must also offer the corresponding source (the Ubuntu archives and the upstream project pages are the sources used here).
 * DMDE, R-Studio etc. are products of their respective authors; this project is not affiliated with them, with Canonical, or with the OpenSuperClone project.

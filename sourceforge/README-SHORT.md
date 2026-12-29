@@ -7,7 +7,7 @@ Bootable live system for **data recovery, disk cloning and hardware diagnosis**.
 * **Open and repair:** RAID, LVM, LUKS, BitLocker, ZFS, APFS, NTFS, ext4, Btrfs, XFS
 * **Test the hardware:** assistant with 24 tests and a report
 
-**Changed in 2.5.2:** R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3 are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added, with the authorization of their vendors.
+**Changed in 2.5.2:** R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3 are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added.
 
 **New in 2.5.0:** hardware test bench, every shortcut reviewed, OpenSuperClone 2.6.0 final, version numbers, updated programs.
 

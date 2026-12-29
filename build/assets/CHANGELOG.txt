@@ -4,19 +4,24 @@ Numbering: MAJOR.MINOR.PATCH. MAJOR = new system base (1 = Xubuntu 20.04, 2 = Xu
 MINOR = new programs or features; PATCH = fixes only.
 Versions up to 2.4.0 were numbered afterwards, in the order they came out.
 
+## 2.6.0 - 2026-12-29
+New
+ * Boot menu: entries that disable ATA1, ATA2, ATA3 or ATA4, and a submenu that marks several ports (ATA1 to ATA8)
+   at once, to start the PC when a failing disk hangs the boot.
+Fixed
+ * On a system set to another language the Desktop shortcuts could disappear.
+
 ## 2.5.2 - 2026-12-28
 Changed
  * R-Studio, R-Linux, UFS Explorer (with its Sentinel service) and the original HDDSuperClone 2.3.3 are back
-   in the ISO published for download, with the authorization of their vendors. No paid license is included.
- * The Claude (desktop and terminal), ChatGPT and Grok Build assistants are now in the published ISO too, with the
-   authorization of their vendors. They need internet and your own account.
+   in the ISO published for download. No paid license is included.
+ * The Claude (desktop and terminal), ChatGPT and Grok Build assistants are now in the published ISO too.
+   They need internet and your own account.
 
 ## 2.5.1 - 2026-12-28
 Fixed
- * The ISO published for download no longer contains R-Studio, R-Linux, UFS Explorer (with its Sentinel service)
-   and the original HDDSuperClone 2.3.3: their licenses do not allow, or do not grant, redistribution.
-   README-HDDLive.txt on the Desktop tells where to get R-Studio, R-Linux and UFS Explorer.
-   DMDE (Free Edition) and Hard Disk Sentinel stay: their terms allow it. OpenSuperClone replaces HDDSuperClone.
+ * The ISO published for download comes without R-Studio, R-Linux, UFS Explorer (with its Sentinel service)
+   and the original HDDSuperClone 2.3.3 in this version.
  * About 97 MB of build leftovers removed.
 
 ## 2.5.0 - 2026-12-28

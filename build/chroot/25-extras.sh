@@ -132,7 +132,7 @@ The map (mapfile) lets you stop and resume. ALWAYS keep the map together with th
 Guymager: forensic image (.E01/.dd) with hashes. dc3dd/dcfldd: dd with hashing/log.
 rclone: copy images/files to cloud/SFTP/SMB (rclone config; rclone copy image.img remote:folder).
 Partclone/FSArchiver/Clonezilla: for HEALTHY disks (backup/migration). On a disk with read errors start with ddrescue/OpenSuperClone.
-Disable a SATA port at boot (keeps Linux from touching the bad drive): boot menu entry "disable ataX" (edit X).
+Disable a SATA port at boot (keeps Linux from touching the bad drive): boot menu entries "disable ATA1" to "disable ATA4", or "disable SEVERAL ATA ports".
 EOF
 cat > $G/2-raid-lvm-crypto.txt <<'EOF'
 RAID / LVM / ENCRYPTION (read-only access)
@@ -600,7 +600,7 @@ cat > /usr/local/bin/hddlive-selftest <<'EOF'
 #!/bin/bash
 # HDDLive self-test: checks that the tools are installed and that the GUIs open (needs a graphical session).
 ok=0; bad=0
-chk() { if eval "$2" >/dev/null 2>&1; then printf '  [ OK ] %s\n' "$1"; ok=$((ok+1)); else printf '  [FAIL] %s\n' "$1"; bad=$((bad+1)); fi; }
+chk() { if ( export LC_ALL=C.UTF-8; eval "$2" ) >/dev/null 2>&1; then printf '  [ OK ] %s\n' "$1"; ok=$((ok+1)); else printf '  [FAIL] %s\n' "$1"; bad=$((bad+1)); fi; }
 gui() { # gui <name> <command...> : opens it, waits 10s, checks the process is still alive, closes ONLY that program
   local n="$1"; shift
   local tgt="$1"; [ "$tgt" = sudo ] && tgt="$2"; tgt=$(basename "$tgt")
