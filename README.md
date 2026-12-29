@@ -182,7 +182,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 | **ClamAV, ClamTk, hivexsh, reglookup, Boot-Repair** | Antivirus, offline Windows registry, boot repair |
 | **sedutil-cli, apfs-fuse** | Self-encrypting (Opal) drives; read macOS APFS |
 | **OpenCode** 2.6.7, **Codex CLI** 0.180.0 | Open source AI assistants, desktop and terminal |
-| **Claude Desktop** 20.3155.2, **Claude Code** 2.1.352, **ChatGPT** 26.1218, **Grok Build** 1.0.121 **$** | Proprietary AI assistants, included with the authorization of their vendors; you need your own account |
+| **Claude Desktop** 20.3155.2, **Claude Code** 2.1.352, **ChatGPT** 26.1218, **Grok Build** 1.0.121 **$** | Proprietary AI assistants. You need your own account |
 
 </details>
 
