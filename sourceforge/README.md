@@ -1,4 +1,4 @@
-# HDDLive 2.5.0 — data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
+# HDDLive 2.5.1 — data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
 
 **HDDLive** is a bootable rescue system for **data recovery, disk cloning and hardware diagnosis**. It starts from a USB stick, runs from RAM and does not touch the computer's disks unless you tell it to. It is Xubuntu 24.04.5 with kernel 7.0 and a ready-to-use toolbox for the whole job: **diagnose → clone first → recover files → analyze images → repair safely**.
 
@@ -8,11 +8,15 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 * Every program and version: [SOFTWARE-LIST](https://github.com/hawkinf/hddlive-osc/blob/main/docs/SOFTWARE-LIST.md)
 * Build scripts and documentation: https://github.com/hawkinf/hddlive-osc
 
+## Changed in 2.5.1
+
+R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3 were removed from the ISO, because their licenses forbid or do not grant redistribution. You can get them from their vendors. Everything else is the same as 2.5.0.
+
 ## New in 2.5.0
 
 * **Hardware test bench:** an assistant with 24 tests (screen, video card, motherboard, CPU, RAM, keyboard, mouse, audio, battery, network, power supply, optical, USB) that explains each test and writes a report.
 * **Every shortcut reviewed:** programs that need administrator rights now ask for the password in a window, help shortcuts no longer run commands, and about 100 icons were fixed.
-* **OpenSuperClone 2.6.0 final**, kernel 7.0.0-56 and new versions of R-Studio, ntfs-3g, nvme-cli, xfsprogs, partclone, cryptsetup, rclone and Firefox.
+* **OpenSuperClone 2.6.0 final**, kernel 7.0.0-56 and new versions of ntfs-3g, nvme-cli, xfsprogs, partclone, cryptsetup, rclone and Firefox.
 * **Version number** in the file name, the boot menu and the `hddlive-version` command.
 * ClamAV, offline Windows registry tools, Opal/SED drives, macOS APFS, Boot-Repair, OpenCode and Codex CLI.
 
@@ -22,7 +26,7 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 |---|---|
 | **Diagnose** | smartmontools 7.5, GSmartControl, Hard Disk Sentinel, nvme-cli 3.3, hdparm, sg3_utils, GNOME Disks, HardInfo, CPU-X, KDiskMark, fio, f3 |
 | **Clone a failing drive** | **OpenSuperClone 2.6.0** (virtual disk mode, 65 ATA/Seagate/WD scripts), **GNU ddrescue 1.30**, ddrescueview, ddrutility, myrescue, Guymager, Clonezilla, Partclone, FSArchiver, E01 tools |
-| **Recover files and partitions** | TestDisk and PhotoRec 7.2, QPhotoRec, Foremost, Scalpel, bulk_extractor, extundelete, dvdisaster, plus DMDE, R-Studio, R-Linux and UFS Explorer (free/trial editions) |
+| **Recover files and partitions** | TestDisk and PhotoRec 7.2, QPhotoRec, Foremost, Scalpel, bulk_extractor, extundelete, dvdisaster, plus DMDE (Free Edition) |
 | **Analyze images** | Sleuth Kit 4.15, libewf, ExifTool, YARA, binwalk, hashdeep, wxHexEditor, offline Windows registry, ClamAV |
 | **File systems, RAID, encryption** | e2fsprogs, btrfs-progs 7.3, xfsprogs 7.3, ntfs-3g tools, exfatprogs, mdadm 4.6, LVM, cryptsetup 2.8.9, dislocker (BitLocker), FileVault2, APFS, OpenZFS, VMFS, sedutil |
 | **Repair safely** | GParted, TestDisk, Boot-Repair, read-only `fsck` recipes, `hddlive-vmboot` (boots a clone in a virtual machine without writing to it) |
@@ -50,14 +54,14 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 
 ## Tested
 * Boots to the desktop in BIOS and UEFI (QEMU virtual machine), booting the ISO as a disc.
-* Built-in self-test: **112 OK, 0 failed**.
-* All 223 Desktop shortcuts were opened one by one: 223 opened, 0 failed.
-* The build scanned the image: no DMDE license.
+* Built-in self-test: **103 OK, 0 failed**.
+* All 210 Desktop shortcuts were opened one by one: 210 opened, 0 failed.
+* The build scanned the image: no DMDE license and none of the programs that cannot be redistributed.
 
 ## Third-party software and licenses
 
-Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
+Most of the image is free software. It also contains two proprietary programs whose terms allow distribution, **with no paid license included**: **DMDE Free Edition** by Dmitry Sidorov ([dmde.com](https://dmde.com/); its license is in `/opt/dmde/eula.txt`; for non-commercial use) and the **Hard Disk Sentinel** Linux console edition ([hdsentinel.com](https://www.hdsentinel.com/)). **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3 are not in this ISO.** Names and logos belong to their owners; this project is not affiliated with them.
 
 ## Checksum
-`hddlive-2.5.0-EN-amd64.iso` — 4,342,231,040 bytes
-SHA-256 `fcb60f477c95b77cfe133b330b0da7fd83864211d1f449d903c0c60e718126c1`
+`hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes
+SHA-256 `64ec2b5b649c51987df3d58e5a9751157d03b4e5e1cd11e6184bbbc94cfefd6d`

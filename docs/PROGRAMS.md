@@ -2,7 +2,7 @@
 
 HDDLive is a bootable live ISO for data-recovery work, based on Xubuntu 24.04 and built around OpenSuperClone and a curated set of cloning, recovery, forensic and diagnostic tools. This document is for people who **use** the image on the bench and for anyone (human or AI) who needs to **maintain or continue the project**. For every program it explains: **what it is, what it is for, how it works internally, how to use it, version/origin and cautions**.
 
-> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.0, December 2026).
+> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.1, December 2026). **The ISO published for download does not contain R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3**; their sections apply to images built by you.
 
 Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer version compiled/downloaded from the author's site (installed in `/usr/local` or `/opt`, wins in `PATH`; the apt one stays as a fallback) · **bin** = official vendor binary · **$** = commercial (the user's own license/activation).
 

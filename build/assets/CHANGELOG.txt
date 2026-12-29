@@ -4,6 +4,14 @@ Numbering: MAJOR.MINOR.PATCH. MAJOR = new system base (1 = Xubuntu 20.04, 2 = Xu
 MINOR = new programs or features; PATCH = fixes only.
 Versions up to 2.4.0 were numbered afterwards, in the order they came out.
 
+## 2.5.1 - 2026-12-28
+Fixed
+ * The ISO published for download no longer contains R-Studio, R-Linux, UFS Explorer (with its Sentinel service)
+   and the original HDDSuperClone 2.3.3: their licenses do not allow, or do not grant, redistribution.
+   README-HDDLive.txt on the Desktop tells where to get R-Studio, R-Linux and UFS Explorer.
+   DMDE (Free Edition) and Hard Disk Sentinel stay: their terms allow it. OpenSuperClone replaces HDDSuperClone.
+ * About 97 MB of build leftovers removed.
+
 ## 2.5.0 - 2026-12-28
 New
  * HDDLive now has a version number: in the file name, the boot menu, the USB stick label, the self-test

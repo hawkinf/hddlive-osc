@@ -17,6 +17,9 @@ cp -a "$EXTRAS/." "$ROOTFS/root/extras/"
 rm -rf "$ROOTFS/root/assets"; mkdir -p "$ROOTFS/root/assets"; cp -a "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/assets/." "$ROOTFS/root/assets/" 2>/dev/null || true
 rm -rf "$ROOTFS/root/extras-new"; mkdir -p "$ROOTFS/root/extras-new"; cp -a "$DL/extras-new/." "$ROOTFS/root/extras-new/" 2>/dev/null
 # DMDE is installed WITHOUT a license (Free Edition); no license file is ever copied into the image
+# REDISTRIBUTABLE=1: image that will be PUBLISHED. The licenses of R-Studio, R-Linux and UFS Explorer forbid distributing copies and the one of
+# the legacy HDDSuperClone does not grant it: do not install them.
+if [ -n "${REDISTRIBUTABLE:-}" ]; then rm -f "$ROOTFS"/root/extras/{RStudio,RLinux}*.deb "$ROOTFS"/root/extras/ufsx* "$ROOTFS"/root/extras-new/legacy-hddsuperclone*; fi
 cp "$BUILD_ROOT/build/chroot/25-extras.sh" "$BUILD_ROOT/build/chroot/20-config.sh" "$ROOTFS/root/"
 chmod +x "$ROOTFS/root/25-extras.sh" "$ROOTFS/root/20-config.sh"
 in_chroot bash /root/25-extras.sh 2>&1 | tee "$LOGS/25-extras.log"

@@ -20,7 +20,7 @@ find /lib/modules/$KVER -name 'oscdriver*' | head
 apt-get -y autoremove --purge || true
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/cache/debconf/*-old /var/lib/dpkg/*-old
-rm -rf /root/extras /root/hddlive /root/.cache /root/.bash_history /tmp/* /var/tmp/* /var/crash/* 2>/dev/null || true
+rm -rf /root/extras /root/hddlive /root/.cache /root/.ant /root/.launchpadlib /root/.bash_history /tmp/* /var/tmp/* /var/crash/* 2>/dev/null || true
 find /var/log -type f -exec truncate -s 0 {} \; 2>/dev/null || true
 rm -f /etc/ssh/ssh_host_* 2>/dev/null || true     # SSH host keys generated during the build must NOT ship in the image
 rm -f /var/lib/systemd/random-seed

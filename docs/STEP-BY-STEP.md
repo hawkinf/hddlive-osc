@@ -107,7 +107,7 @@ sudo BUILD_ROOT="$BUILD_ROOT" bash build/05-pack.sh
 ```
 
 Cleans the chroot, regenerates the initramfs, compresses `rootfs/` into a single `filesystem.squashfs` (xz), writes the GRUB menus, creates `md5sum.txt` and builds the hybrid BIOS+UEFI ISO.
-Result: `$BUILD_ROOT/out/hddlive-2.5.0-EN-amd64.iso` and its `.sha256`. The log ends with `md5 failures: 0`.
+Result: `$BUILD_ROOT/out/hddlive-2.5.1-EN-amd64.iso` and its `.sha256`. The log ends with `md5 failures: 0`.
 
 If you only change desktop/config files later, repeat steps 7 and 8 (≈13 min); there is no need to redo the earlier steps. To update everything later: `sudo BUILD_ROOT="$BUILD_ROOT" bash build/17-upgrade-all.sh`.
 
@@ -115,11 +115,11 @@ If you only change desktop/config files later, repeat steps 7 and 8 (≈13 min);
 
 ```bash
 # BIOS, as a CD
-python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
+python3 build/07-test.py bios out/hddlive-2.5.1-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
 # UEFI
-python3 build/07-test.py uefi out/hddlive-2.5.0-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
+python3 build/07-test.py uefi out/hddlive-2.5.1-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
 # BIOS, as a USB disk (how it will really be used)
-USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.0-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
+USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.1-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
 ```
 
 The script boots the ISO headless, takes screenshots (`test/*/bios-03-desktop.png`, `...-05a-selftest.png`) and runs `hddlive-selftest`. Expected: `Result: ~110 OK, 0 failed`. To open a different GRUB entry set `ENTRY_DOWN=<n>`.
@@ -129,7 +129,7 @@ A UFS Explorer license window may stay open at the end of the self-test; that is
 
 ```bash
 lsblk -o NAME,SIZE,MODEL,SERIAL                      # identify the stick: DOUBLE-CHECK /dev/sdX
-sudo dd if=out/hddlive-2.5.0-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=out/hddlive-2.5.1-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 On Windows use Rufus in **"DD Image"** mode, or Ventoy. Boot in BIOS or UEFI; to use OpenSuperClone's *Virtual Disk* mode turn **Secure Boot off** (the DKMS module is unsigned).

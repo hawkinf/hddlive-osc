@@ -4,9 +4,32 @@ Newest first. Applies to the Xubuntu 24.04 based image built by the scripts in `
 
 Numbering: `MAJOR.MINOR.PATCH`. MAJOR = new system base, MINOR = new programs or features, PATCH = fixes only. Versions before 2.5.0 were numbered afterwards; those ISOs do not show a number. 2.4.0 was an internal version and was not published.
 
+## 2.5.1 — 2026-12-28 — programs that cannot be redistributed removed from the ISO
+
+ISO: `hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes, SHA-256 `64ec2b5b649c51987df3d58e5a9751157d03b4e5e1cd11e6184bbbc94cfefd6d`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.1/).
+
+This version replaces 2.5.0 and the ISO of October 2026, which were taken off the download page.
+
+### Removed
+* **R-Studio and R-Linux:** the R-Tools Technology license forbids distributing copies to third parties. Get them from [r-studio.com](https://www.r-studio.com/).
+* **UFS Explorer** and its Sentinel service: the [SysDev Laboratories license](https://www.ufsexplorer.com/licenses) requires special permission to distribute copies. Get it from [ufsexplorer.com](https://www.ufsexplorer.com/).
+* **The original HDDSuperClone 2.3.3**, HDDSCViewer and their 47 scripts: the license does not grant redistribution. OpenSuperClone does the same work.
+* About 97 MB of build leftovers.
+
+### Unchanged
+* **DMDE Free Edition** (non-commercial use) and **Hard Disk Sentinel** stay: their terms allow distribution.
+* All other programs, versions and shortcuts are those of 2.5.0.
+
+### Build scripts
+* `REDISTRIBUTABLE=1` makes `04-configure.sh` skip R-Linux and the legacy HDDSuperClone. An image you build for yourself can still include every program.
+* The self-test only checks R-Studio and R-Linux when they are installed.
+
+### Tests (QEMU virtual machine)
+* Boot to the desktop in BIOS and UEFI. Self-test: **103 OK, 0 failed**. All 210 Desktop shortcuts opened, 0 failed.
+
 ## 2.5.0 — 2026-12-28 — hardware test bench, version numbers and a full review of every shortcut
 
-ISO: `hddlive-2.5.0-EN-amd64.iso` — 4,342,231,040 bytes, SHA-256 `fcb60f477c95b77cfe133b330b0da7fd83864211d1f449d903c0c60e718126c1`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.0/).
+ISO: `hddlive-2.5.0-EN-amd64.iso` — 4,342,231,040 bytes, SHA-256 `fcb60f477c95b77cfe133b330b0da7fd83864211d1f449d903c0c60e718126c1`. Replaced by 2.5.1.
 
 ### New
 * **Version number.** HDDLive now follows `MAJOR.MINOR.PATCH`. The version is in the file name, the boot menu, the USB stick label, the self-test and the new `hddlive-version` command (`--changelog`, `--programs`). Desktop shortcut "Version and what's new".

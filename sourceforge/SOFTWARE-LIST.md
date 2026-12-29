@@ -1,6 +1,6 @@
 # Software and versions in the HDDLive image
 
-Generated from the built image (HDDLive 2.5.0, Xubuntu 24.04.5, 2026-12-28). Three sections:
+Generated from the built image (HDDLive 2.5.1, Xubuntu 24.04.5, 2026-12-28). The published ISO does not contain R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3 (their licenses forbid or do not grant redistribution), so they are not listed. Three sections:
 
 1. **System base** — OS, kernel, driver and runtimes.
 2. **Main programs** — what the image is for, with the version found in the image, where it comes from, and a one-line description.
@@ -47,17 +47,12 @@ Generated from the built image (HDDLive 2.5.0, Xubuntu 24.04.5, 2026-12-28). Thr
 | xmount | 0.7.6-3build2 | Ubuntu apt | present images as another format with a write cache |
 | qemu-utils (qemu-img, qemu-nbd) | 1:8.2.2+ds-0ubuntu1.20 | Ubuntu apt | convert and mount VMDK/VHD/QCOW2 |
 | rclone | 1.76.1 | upstream binary (apt fallback: 1.60.1+dfsg-3ubuntu0.24.04.6) | upload to Drive, OneDrive, S3, SFTP, SMB... |
-| HDDSuperClone (legacy) | 2.3.3_20220430 | proprietary, optional (from the original HDDLive ISO) | original cloner, kept as a fallback |
-| HDDSCViewer (legacy) + 47 hddscripts | 1.0_20220212 | proprietary, optional | log viewer and shell scripts of the original HDDSuperClone |
 
 ### File and partition recovery
 
 | Program | Version | Source | What it does |
 |---|---|---|---|
 | DMDE | 4.4.4.842 (stable) and 4.5.0.849 Beta (GTK3) | vendor binary — installed without a license (Free Edition) | disk editor and logical recovery |
-| R-Studio | 5.5.191869 | vendor .deb (proprietary, demo until licensed) | professional multi-filesystem recovery |
-| R-Linux | 6.5.191754 | vendor .deb (check the vendor license terms) | recovery for ext2/3/4 (and newer Btrfs/XFS support) |
-| UFS Explorer Professional Recovery | vendor version of October 2026 | vendor installer (optional, needs ACCEPT_UFS_EULA=yes) | cross-platform recovery with strong RAID/NAS support |
 | TestDisk / PhotoRec | 7.2 (static) and 7.3-WIP | upstream binaries (apt fallback: 7.1-5+nmu1build2) | partition recovery and signature carving |
 | QPhotoRec | 7.2 (Qt5) | built from source | PhotoRec with a graphical interface |
 | Foremost | 1.5.7-11 | Ubuntu apt | header/footer file carving |
@@ -221,7 +216,7 @@ Generated from the built image (HDDLive 2.5.0, Xubuntu 24.04.5, 2026-12-28). Thr
 | squashfs-tools | 1:4.6.1-1build1 | Ubuntu apt | squashfs tools |
 | mtools | 4.0.43-1build1 | Ubuntu apt | MS-DOS/FAT tools |
 
-The 65 OpenSuperClone scripts live in `/usr/bin/oscscripts/` and the 47 legacy scripts (if provided) in `/usr/local/bin/hddscripts/`.
+The 65 OpenSuperClone scripts live in `/usr/bin/oscscripts/` (the 47 legacy scripts, if you provide them when building, go to `/usr/local/bin/hddscripts/`).
 
 ### Hardware tests
 

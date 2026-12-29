@@ -185,7 +185,7 @@ OPENSUPERCLONE SCRIPTS (.osc) AND OLD HDDSUPERCLONE SCRIPTS (hddscripts)
 WHERE THEY ARE
   /usr/bin/oscscripts/            OpenSuperClone .osc scripts (65 files)
   /usr/bin/oscscripts/myscripts/  your own scripts (create them here)
-  /usr/local/bin/hddscripts/      47 shell scripts of the original HDDSuperClone 2.3.3 (legacy)
+  /usr/local/bin/hddscripts/      47 shell scripts of the original HDDSuperClone 2.3.3 (only if this image includes it)
   Shortcuts: folder 7-Scripts-and-Legacy on the Desktop.
 
 HOW TO USE
@@ -249,6 +249,7 @@ RECOVER FILES - which tool to use
 6. Which files were hit by the bad sectors            -> ddru_findbad (ddrescue mapfile)
 7. Copy the result                                    -> Double Commander
 Tip: DMDE and R-Studio show names and folders; PhotoRec does not (files like f1234.jpg) but finds more on a destroyed FS.
+Note: R-Studio, R-Linux and UFS Explorer are not in the ISO published for download (see README-HDDLive.txt on the Desktop).
 EOF
 chmod 644 $G/*.txt
 
@@ -618,8 +619,9 @@ for c in "opensuperclone --version" "oscviewer --version" "ddrescue --version" "
   b=${c%% *}; chk "$b" "command -v $b"; done
 smartctl --version 2>/dev/null | head -1; ddrescue --version | head -1; opensuperclone --version 2>&1 | head -1
 echo "== Installed programs"
-for b in dmde dmde-beta rstudio hdsentinel photorec fidentify gparted guymager gsmartcontrol ddrescueview wxHexEditor clonezilla partclone.ext4 fsarchiver foremost scalpel sdparm sg_inq mdadm vgs cryptsetup dislocker mmls ewfinfo nwipe f3read rclone mkfs.exfat mkfs.nilfs2 nvme ntfsclone bulk_extractor qphotorec binwalk guestfish multipath testdisk-wip; do chk "$b" "command -v $b || ls /usr/local/R-Studio/bin/rstudio /usr/sbin/$b /sbin/$b"; done
-chk "R-Linux" "test -x /usr/local/R-Linux/bin/R-Linux"
+for b in dmde dmde-beta hdsentinel photorec fidentify gparted guymager gsmartcontrol ddrescueview wxHexEditor clonezilla partclone.ext4 fsarchiver foremost scalpel sdparm sg_inq mdadm vgs cryptsetup dislocker mmls ewfinfo nwipe f3read rclone mkfs.exfat mkfs.nilfs2 nvme ntfsclone bulk_extractor qphotorec binwalk guestfish multipath testdisk-wip; do chk "$b" "command -v $b || ls /usr/local/R-Studio/bin/rstudio /usr/sbin/$b /sbin/$b"; done
+[ -d /usr/local/R-Studio ] && chk "R-Studio" "test -x /usr/local/R-Studio/bin/R-Studio"
+[ -d /usr/local/R-Linux ] && chk "R-Linux" "test -x /usr/local/R-Linux/bin/R-Linux"
 [ -x /opt/autopsy/bin/autopsy ] && { chk "Autopsy 4.23.1 installed" "test -f /usr/lib/libtsk_jni.so"; chk "Java 17 (Autopsy JRE)" "java -version 2>&1 | grep -q 17"; }
 [ -x /opt/ufs-explorer-pro/ufs-explorer-pro ] && chk "UFS Explorer installed" "true"
 [ -x /usr/local/bin/hddsuperclone ] && { chk "HDDSuperClone legacy 2.3.3" "hddsuperclone --version 2>&1 | grep -q 2.3.3"; chk "HDDSCViewer legacy" "command -v hddscviewer"; }
@@ -679,8 +681,8 @@ if [ -n "$DISPLAY" ]; then
   gui ddrescueview /opt/ddrescueview/ddrescueview
   gui wxHexEditor sudo wxHexEditor
   gui hardinfo hardinfo
-  gui rlinux sudo /usr/local/R-Linux/bin/rlinux; sudo -n pkill -x R-Linux 2>/dev/null
-  gui rstudio sudo /usr/local/R-Studio/bin/rstudio; sudo -n pkill -x R-Studio 2>/dev/null
+  [ -d /usr/local/R-Linux ] && { gui rlinux sudo /usr/local/R-Linux/bin/rlinux; sudo -n pkill -x R-Linux 2>/dev/null; }
+  [ -d /usr/local/R-Studio ] && { gui rstudio sudo /usr/local/R-Studio/bin/rstudio; sudo -n pkill -x R-Studio 2>/dev/null; }
   [ -x /opt/ufs-explorer-pro/ufs-explorer-pro ] && gui ufs-explorer sudo /opt/ufs-explorer-pro/ufs-explorer-pro
   gui qphotorec sudo qphotorec
   [ -x /opt/autopsy/bin/autopsy ] && { gui autopsy /opt/autopsy/bin/autopsy --nosplash; pkill -f /opt/autopsy 2>/dev/null; }

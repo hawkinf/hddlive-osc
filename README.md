@@ -1,12 +1,12 @@
 # HDDLive — a data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
 
-**Current version: 2.5.0** (2026-12-28) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.5.0/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
+**Current version: 2.5.1** (2026-12-28) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.5.1/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
 
 ![HDDLive desktop](docs/images/01-desktop.png)
 
 Build scripts and documentation for **HDDLive**, a bootable live system for data recovery and disk cloning. It is a modern, fully scripted rebuild of the old "HDDLive" ISO (Xubuntu 18.04 + HDDSuperClone): **Xubuntu 24.04.5**, **kernel 7.0**, **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone)** (with its virtual-disk driver built through DKMS) and a large kit of cloning, recovery, forensic, RAID/crypto and diagnostics tools — most of them in their **newest upstream versions**.
 
-> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.0/). No license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
+> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.1/). The ISO contains DMDE (Free Edition) and Hard Disk Sentinel, whose terms allow it, with no paid license. It does **not** contain R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3: their licenses forbid or do not grant redistribution. The scripts can add them to an image you build for yourself. See [Legal notes](#legal-notes).
 
 ## What is this distribution?
 
@@ -50,7 +50,7 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 | Area | Programs (selection) |
 |---|---|
 | **Clone / image a failing drive** | OpenSuperClone 2.6 (virtual disk mode, direct AHCI/IDE/USB access, 65 ATA/Seagate/WD scripts), GNU ddrescue 1.30, ddrescueview, ddrutility, Guymager, Clonezilla, Partclone, FSArchiver, libewf/E01 tools, dc3dd |
-| **Recover files / partitions** | TestDisk & PhotoRec 7.2 (+7.3-WIP), QPhotoRec, Foremost, Scalpel, bulk_extractor, ntfsundelete, extundelete, DMDE\*, R-Studio\*, R-Linux\*, UFS Explorer\* |
+| **Recover files / partitions** | TestDisk & PhotoRec 7.2 (+7.3-WIP), QPhotoRec, Foremost, Scalpel, bulk_extractor, ntfsundelete, extundelete, DMDE\* (R-Studio\*, R-Linux\* and UFS Explorer\* only in an image you build yourself) |
 | **File systems / RAID / crypto** | newest e2fsprogs, btrfs-progs, xfsprogs, ntfsprogs, exfatprogs, mdadm 4.6, LVM, cryptsetup 2.8, dislocker (BitLocker), OpenZFS, libyal tools |
 | **Diagnostics** | smartmontools 7.5, GSmartControl 2.0, Hard Disk Sentinel\*, hdparm, sg3_utils, nvme-cli 3.3, fio, memtester, f3 |
 | **Hardware tests** | `hddlive-tests` assistant, keyboard/mouse/USB/power supply testers, fwts, psensor, stress-ng, glmark2/vkmark, QpxTool, TLP battery report |
@@ -65,7 +65,7 @@ Per-program documentation with how it works, how to use it and cautions: **[docs
 
 ## Complete software list
 
-One line per program. ★ = newest upstream version built/downloaded by the scripts (the distro version stays installed as a fallback), **$** = proprietary (downloaded from the vendor at build time, not in this repo). Versions are those of HDDLive 2.5.0. For *how it works / how to use it / cautions* see **[docs/PROGRAMS.md](docs/PROGRAMS.md)**. Exact versions found in the built image (214 entries, with source and description) are in **[docs/SOFTWARE-LIST.md](docs/SOFTWARE-LIST.md)**, and every one of the 2375 installed packages is in **[docs/ALL-PACKAGES.md](docs/ALL-PACKAGES.md)**.
+One line per program. ★ = newest upstream version built/downloaded by the scripts (the distro version stays installed as a fallback), **$** = proprietary (downloaded from the vendor at build time, not in this repo). **◊** = not in the published ISO, only in an image you build yourself. Versions are those of HDDLive 2.5.1. For *how it works / how to use it / cautions* see **[docs/PROGRAMS.md](docs/PROGRAMS.md)**. Exact versions found in the built image (209 entries, with source and description) are in **[docs/SOFTWARE-LIST.md](docs/SOFTWARE-LIST.md)**, and every one of the 2373 installed packages is in **[docs/ALL-PACKAGES.md](docs/ALL-PACKAGES.md)**.
 
 <details open>
 <summary><b>1. Cloning and imaging of failing drives</b></summary>
@@ -82,7 +82,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 | **Clonezilla, Partclone** ★ 0.3.56, **Partimage, FSArchiver** ★ 0.8.9 | Image/clone *healthy* disks copying only used blocks; file-system archives with compression/encryption |
 | **libewf / ewf-tools** ★ 20260924, **afflib-tools, xmount, qemu-img/nbd** | Create/verify/mount E01 and AFF evidence images; present or convert images (VMDK/VHD/QCOW2) without touching the original |
 | **rclone** ★ 1.76.1 | "rsync for the cloud": upload images/recovered files to Drive, OneDrive, S3, SFTP, SMB… |
-| **HDDSuperClone 2.3.3, HDDSuperTool, HDDSCViewer + 47 `hddscripts`** **$** *(optional)* | The original proprietary tools of the old HDDLive, kept as a fallback; only if you supply the original ISO |
+| **HDDSuperClone 2.3.3, HDDSuperTool, HDDSCViewer + 47 `hddscripts`** **$** **◊** *(optional)* | The original proprietary tools of the old HDDLive, kept as a fallback; only if you supply the original ISO |
 
 </details>
 
@@ -92,9 +92,9 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 | Program | What it does |
 |---|---|
 | **DMDE** **$** 4.4.4 + 4.5.0 beta | Disk editor and logical recovery: rebuilds file systems, scans for lost structures, RAID reconstruction, clone/hex tools (runs as Free Edition unless you enter your own license) |
-| **R-Studio** **$** 5.5 | Professional multi-filesystem recovery with RAID assistant and hex editor (demo until licensed) |
-| **R-Linux** **$** 6.5 | Free edition of R-Studio's engine for ext2/3/4 (and newer Btrfs/XFS support) |
-| **UFS Explorer Professional Recovery** **$** *(optional)* | Cross-platform recovery with strong RAID/NAS/VM support (UFS/ZFS, Drobo, Synology, VMware…); installed only if you set `ACCEPT_UFS_EULA=yes` |
+| **R-Studio** **$** **◊** 5.5 | Professional multi-filesystem recovery with RAID assistant and hex editor (demo until licensed) |
+| **R-Linux** **$** **◊** 6.5 | Free edition of R-Studio's engine for ext2/3/4 (and newer Btrfs/XFS support) |
+| **UFS Explorer Professional Recovery** **$** **◊** *(optional)* | Cross-platform recovery with strong RAID/NAS/VM support (UFS/ZFS, Drobo, Synology, VMware…); installed only if you set `ACCEPT_UFS_EULA=yes` |
 | **TestDisk** ★ 7.2 / 7.3-WIP | Recovers lost partitions, repairs MBR/GPT and boot sectors |
 | **PhotoRec / QPhotoRec** ★ 7.2 | Signature-based carving of ~480 file types, with a Qt GUI version |
 | **Foremost, Scalpel** | Header/footer file carving with configurable rules |
@@ -187,7 +187,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 
 ## Quick start: use the ISO
 
-1. Download `hddlive-2.5.0-EN-amd64.iso` from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.0/) and check its SHA-256.
+1. Download `hddlive-2.5.1-EN-amd64.iso` from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.1/) and check its SHA-256.
 2. Write it to a USB stick of 8 GB or more: Rufus (choose **DD image**), balenaEtcher, Ventoy or `dd`. This **erases the stick**.
 3. Boot from it (BIOS or UEFI) and pick **Try HDDLive**. Find the failing disk with `lsblk`, **clone it first**, then work on the clone.
 
@@ -219,7 +219,7 @@ Details, pitfalls and the legal notes: **[docs/BUILD.md](docs/BUILD.md)**.
 * Built-in self-test: **112 OK, 0 failed**.
 * All 223 Desktop shortcuts were opened one by one: 223 opened, 0 failed.
 * The build scanned the image: no DMDE license.
-* Not tested in 2.5.0: a real hard drive with bad sectors, camera, disc burner, battery, Wi-Fi, sensors and a real video card (the test machine is virtual). Earlier builds were booted on real hardware in UEFI and Legacy modes.
+* Not tested in 2.5.1: a real hard drive with bad sectors, camera, disc burner, battery, Wi-Fi, sensors and a real video card (the test machine is virtual). Earlier builds were booted on real hardware in UEFI and Legacy modes.
 * This ISO was made by updating an existing image (step 17). The full build from an empty folder was not repeated for this version.
 * OpenSuperClone's *Virtual Disk* mode needs Secure Boot **off** (the DKMS module is unsigned).
 * Data recovery can destroy data. **Clone first, work on the copy.** Several bundled tools are destructive by design.
@@ -242,7 +242,7 @@ docs/BUILD.md     how the image is built, lessons learned, how to test
 ## Legal notes
 
 * **License of this repository:** MIT (scripts and documentation), see [LICENSE](LICENSE). Third-party software keeps its own licenses.
-* **Proprietary software** (DMDE, R-Studio, R-Linux, UFS Explorer, Hard Disk Sentinel, and the optional legacy HDDSuperClone 2.3.3) is **not** part of this repository. The scripts download it from the vendors; you must comply with each vendor's license/EULA. UFS Explorer's installer wizard is only automated if *you* set `ACCEPT_UFS_EULA=yes` after reading the EULA. Check each license before sharing an image that contains them.
+* **Proprietary software** (DMDE, R-Studio, R-Linux, UFS Explorer, Hard Disk Sentinel, and the optional legacy HDDSuperClone 2.3.3) is **not** part of this repository. The scripts download it from the vendors; you must comply with each vendor's license/EULA. UFS Explorer's installer wizard is only automated if *you* set `ACCEPT_UFS_EULA=yes` after reading the EULA. R-Studio, R-Linux and UFS Explorer do not allow distributing copies, and the legacy HDDSuperClone does not grant it: to build an image you will **share**, run step 04 with `REDISTRIBUTABLE=1` and skip the steps that install R-Studio and UFS Explorer. DMDE Free Edition is for non-commercial use.
 * **Trademarks:** Ubuntu, Xubuntu and Firefox are trademarks of their owners. If you publish an image built from this repository, give it your own name.
 * **GPL:** the image contains GPL software; if you distribute an image, you must also offer the corresponding source (the Ubuntu archives and the upstream project pages are the sources used here).
 * DMDE, R-Studio etc. are products of their respective authors; this project is not affiliated with them, with Canonical, or with the OpenSuperClone project.

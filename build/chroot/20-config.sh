@@ -48,7 +48,7 @@ icon() {
 
 # mk <folder relative to $D ('.' = root)> <file> <Name> <Comment> <Exec> <Icon> <Terminal true|false>
 # Graphical program that needs root: "hddlive-root PROGRAM" (asks for the password in a window). "sudo" only with Terminal=true.
-mkcheck() { local c="$1" w; c="${c#sudo }"; c="${c#hddlive-root }"; w="${c%% *}"; case "$w" in bash|less|thunar|x-terminal-emulator|sh) return 0;; /*) [ -x "$w" ];; *) command -v "$w" >/dev/null 2>&1;; esac; }
+mkcheck() { local c="$1" w; c="${c#sudo }"; c="${c#hddlive-root }"; w="${c%% *}"; case "$w" in bash|less|x-terminal-emulator|sh) return 0;; thunar) [ -d "${c#* }" ];; /*) [ -x "$w" ];; *) command -v "$w" >/dev/null 2>&1;; esac; }
 mk() {
   local dir="$D/$1"
   mkcheck "$5" || { echo "(shortcut skipped, program not found: $5)"; return 0; }
@@ -418,7 +418,7 @@ HOW TO USE
  1. Identify the failing disk:  lsblk -o NAME,SIZE,MODEL,SERIAL   /   sudo smartctl -a /dev/sdX
  2. Clone:  OpenSuperClone (shortcut) -> source = failing disk, destination = image/good disk.
  3. Watch progress/log:  OSCViewer or ddrescueview.
- 4. Recover files from the cloned image:  DMDE / R-Studio / R-Linux / UFS Explorer / TestDisk / PhotoRec.
+ 4. Recover files from the cloned image:  DMDE / TestDisk / PhotoRec (or R-Studio / R-Linux / UFS Explorer, if installed).
 
 SAFETY FOR FAILING DISKS (already configured in this image)
  - Automatic mounting of disks is OFF (udev rule 99-disable-udisk-automount). Mount only what you need (preferably -o ro).
@@ -432,15 +432,19 @@ OPENSUPERCLONE
  - With Secure Boot ON the module does not load -> turn Secure Boot OFF in the BIOS to use the Virtual Disk.
  - Installed version: 2.6.0 (final, the newest). Previous version, as a fallback:
      sudo dpkg -i /usr/share/hddlive/osc-stable/opensuperclone_2.5.0-1_amd64.deb
- - The original HDDSuperClone 2.3.3 (legacy) is also installed: folders 2-Clone-First and 7-Scripts-and-Legacy.
+ - The original HDDSuperClone 2.3.3 (legacy) is NOT in the ISO published for download (its license does not grant redistribution).
+   OpenSuperClone does the same work. If this image has it, the shortcuts are in 2-Clone-First and 7-Scripts-and-Legacy.
 
 COMMERCIAL PROGRAMS
  - DMDE: installed WITHOUT a license in this build (Free Edition). To use your license, put the license text in the
    "lickey=" field of /opt/dmde/dmde.ini (and /opt/dmde-beta/dmde.ini) or enter it in the program (Help > License).
    Run it as root (the shortcuts already do: sudo dmde).
- - R-Studio (demo until you activate a license), R-Linux and Hard Disk Sentinel (free on Linux) are installed.
- - UFS Explorer Professional Recovery: ALREADY INSTALLED in /opt/ufs-explorer-pro (the person who builds the image is responsible for reading and accepting the SysDev EULA).
-   It is the activation/trial edition from SysDev: activate the license inside the program. The Sentinel License Manager service is installed and running.
+ - DMDE is made by Dmitry Sidorov (dmde.com); its license (EULA) is in /opt/dmde/eula.txt. The Free Edition is for non-commercial use.
+ - Hard Disk Sentinel (hdsentinel.com, free on Linux) is installed.
+ - R-Studio, R-Linux and UFS Explorer are NOT in the ISO published for download: their vendors do not allow redistribution.
+   Get them from the vendors:  www.r-studio.com  and  www.ufsexplorer.com . R-Studio and R-Linux come as a .deb file:
+     sudo apt install ./RStudio5_x64.deb      then run:  sudo rstudio
+   If you built this image yourself with them, their shortcuts are on the Desktop and in 3-Recover-Files (use your own license).
  - In live mode nothing is saved at the end of the session: activate/register licenses on every boot or keep the license files on a USB stick.
 
 PASSWORD AND NETWORK

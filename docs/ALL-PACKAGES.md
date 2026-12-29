@@ -1,6 +1,6 @@
 # All installed packages (dpkg)
 
-2375 packages in the HDDLive 2.5.0 image (Xubuntu 24.04.5, kernel 7.0.0-56-generic), listed from `dpkg-query`. Programs built from source or downloaded from vendors (for example ddrescue 1.30, smartmontools 7.5, DMDE, R-Studio) live in `/usr/local` and `/opt` and are listed with their versions in [SOFTWARE-LIST.md](SOFTWARE-LIST.md).
+2373 packages in the HDDLive 2.5.1 image (Xubuntu 24.04.5, kernel 7.0.0-56-generic), listed from `dpkg-query`. Programs built from source or downloaded from vendors (for example ddrescue 1.30, smartmontools 7.5, DMDE) live in `/usr/local` and `/opt` and are listed with their versions in [SOFTWARE-LIST.md](SOFTWARE-LIST.md).
 
 | Package | Version | Description |
 |---|---|---|
@@ -2085,10 +2085,8 @@
 | rhythmbox-plugin-alternative-toolbar | 0.20.4-1 | Enhanced play controls and interface for Rhythmbox |
 | rhythmbox-plugins | 3.4.7-2ubuntu6 | plugins for rhythmbox music player |
 | ristretto | 0.13.1-1build2 | lightweight picture-viewer for the Xfce desktop environment |
-| rlinux | 6.5.191754 | R-Linux |
 | rpcbind | 1.2.6-7ubuntu2 | converts RPC program numbers into universal addresses |
 | rpcsvc-proto | 1.4.2-0ubuntu7 | RPC protocol compiler and definitions |
-| rstudio | 5.5.191869 | R-Studio |
 | rsync | 3.2.8-0ubuntu0.24.04.2 | fast, versatile, remote (and local) file-copying tool |
 | rsyslog | 8.2312.0-3ubuntu9.7 | reliable system and kernel logging daemon |
 | rtkit | 0.13-5build1 | Realtime Policy and Watchdog Daemon |
