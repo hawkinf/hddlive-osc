@@ -2,7 +2,7 @@
 
 HDDLive is a bootable live ISO for data-recovery work, based on Xubuntu 24.04 and built around OpenSuperClone and a curated set of cloning, recovery, forensic and diagnostic tools. This document is for people who **use** the image on the bench and for anyone (human or AI) who needs to **maintain or continue the project**. For every program it explains: **what it is, what it is for, how it works internally, how to use it, version/origin and cautions**.
 
-> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.1, December 2026). **The ISO published for download does not contain R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3**; their sections apply to images built by you.
+> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.2, December 2026).
 
 Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer version compiled/downloaded from the author's site (installed in `/usr/local` or `/opt`, wins in `PATH`; the apt one stays as a fallback) · **bin** = official vendor binary · **$** = commercial (the user's own license/activation).
 
@@ -296,7 +296,7 @@ The Desktop shortcut "Install HDDLive to disk" opens the graphical wizard (`hddl
 * **`hddlive-root`** — opens graphical programs as root, asks for the password in a window when needed, and shows the reason if the program fails.
 * **`hddlive-get`** — downloads mprime, OCCT and FurMark from their vendors on demand (they are not in the ISO); you must type YES to the vendor's notice first.
 * **`hddlive-check-shortcuts`** — checks the icon, program and permission of every shortcut; the build stops if one is broken.
-* **AI assistants** — OpenCode (desktop and terminal) and Codex CLI. They need internet and your own account. A terminal assistant runs commands: never point it at the failing disk.
+* **AI assistants** — Claude (desktop and terminal), ChatGPT, Grok Build, OpenCode (desktop and terminal) and Codex CLI. They need internet and your own account. A terminal assistant runs commands: never point it at the failing disk.
 * **sedutil-cli** (Opal drives), **apfs-fuse** (read macOS APFS), **Boot-Repair**, **ClamAV/ClamTk**, **hivexsh/reglookup** (offline Windows registry).
 
 ---

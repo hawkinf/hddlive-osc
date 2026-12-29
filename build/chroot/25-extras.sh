@@ -249,7 +249,6 @@ RECOVER FILES - which tool to use
 6. Which files were hit by the bad sectors            -> ddru_findbad (ddrescue mapfile)
 7. Copy the result                                    -> Double Commander
 Tip: DMDE and R-Studio show names and folders; PhotoRec does not (files like f1234.jpg) but finds more on a destroyed FS.
-Note: R-Studio, R-Linux and UFS Explorer are not in the ISO published for download (see README-HDDLive.txt on the Desktop).
 EOF
 chmod 644 $G/*.txt
 
@@ -530,12 +529,16 @@ All of them need INTERNET and YOUR OWN account (nothing comes logged in). The li
 OPENCODE (open source, any model/provider)
   Desktop : "OpenCode" app (beta)                                        command: opencode-desktop
   Terminal: opencode      -> type  opencode (providers:  opencode auth login)     opencode --help
-CODEX CLI (OpenAI, open source)
+CLAUDE (Anthropic)
+  Desktop : "Claude Desktop" (official beta for Ubuntu/Debian)           command: claude-desktop
+  Terminal: Claude Code   -> type  claude   (the first use opens the login)       claude --help
+CHATGPT (OpenAI)
+  Desktop : "ChatGPT" app (official preview; includes Codex)             command: chatgpt
   Terminal: Codex CLI     -> type  codex    (login:  codex login)        codex --help
-GROK (xAI)
-  Web     : the shortcut opens grok.com in Firefox.
-Claude Desktop, Claude Code, ChatGPT and Grok Build are proprietary and are NOT in the public ISO: their vendors do not allow redistribution.
-  Install them from the vendor's site, or build your own ISO with WITH_PROPRIETARY_AI=yes (see the project page).
+GROK (xAI / SpaceXAI)
+  Terminal: Grok Build    -> type  grok     (login:  grok login)         grok --help
+  Desktop : there is no official Grok desktop app for Linux; the shortcut opens grok.com in Firefox (web version).
+If one of them is missing, this image was built without it: install it from the vendor.
 
 PRECAUTIONS ON THE BENCH
  * A terminal AI RUNS commands and EDITS files. Never point it at the failing disk or at a customer's disk, and do not use an

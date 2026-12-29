@@ -418,7 +418,7 @@ HOW TO USE
  1. Identify the failing disk:  lsblk -o NAME,SIZE,MODEL,SERIAL   /   sudo smartctl -a /dev/sdX
  2. Clone:  OpenSuperClone (shortcut) -> source = failing disk, destination = image/good disk.
  3. Watch progress/log:  OSCViewer or ddrescueview.
- 4. Recover files from the cloned image:  DMDE / TestDisk / PhotoRec (or R-Studio / R-Linux / UFS Explorer, if installed).
+ 4. Recover files from the cloned image:  DMDE / R-Studio / R-Linux / UFS Explorer / TestDisk / PhotoRec.
 
 SAFETY FOR FAILING DISKS (already configured in this image)
  - Automatic mounting of disks is OFF (udev rule 99-disable-udisk-automount). Mount only what you need (preferably -o ro).
@@ -432,8 +432,7 @@ OPENSUPERCLONE
  - With Secure Boot ON the module does not load -> turn Secure Boot OFF in the BIOS to use the Virtual Disk.
  - Installed version: 2.6.0 (final, the newest). Previous version, as a fallback:
      sudo dpkg -i /usr/share/hddlive/osc-stable/opensuperclone_2.5.0-1_amd64.deb
- - The original HDDSuperClone 2.3.3 (legacy) is NOT in the ISO published for download (its license does not grant redistribution).
-   OpenSuperClone does the same work. If this image has it, the shortcuts are in 2-Clone-First and 7-Scripts-and-Legacy.
+ - The original HDDSuperClone 2.3.3 (legacy) is also installed: folders 2-Clone-First and 7-Scripts-and-Legacy.
 
 COMMERCIAL PROGRAMS
  - DMDE: installed WITHOUT a license in this build (Free Edition). To use your license, put the license text in the
@@ -441,10 +440,10 @@ COMMERCIAL PROGRAMS
    Run it as root (the shortcuts already do: sudo dmde).
  - DMDE is made by Dmitry Sidorov (dmde.com); its license (EULA) is in /opt/dmde/eula.txt. The Free Edition is for non-commercial use.
  - Hard Disk Sentinel (hdsentinel.com, free on Linux) is installed.
- - R-Studio, R-Linux and UFS Explorer are NOT in the ISO published for download: their vendors do not allow redistribution.
-   Get them from the vendors:  www.r-studio.com  and  www.ufsexplorer.com . R-Studio and R-Linux come as a .deb file:
-     sudo apt install ./RStudio5_x64.deb      then run:  sudo rstudio
-   If you built this image yourself with them, their shortcuts are on the Desktop and in 3-Recover-Files (use your own license).
+ - R-Studio (demo until you activate a license) and R-Linux are installed.
+ - UFS Explorer Professional Recovery is installed in /opt/ufs-explorer-pro (trial: activate your license inside the program).
+   The Sentinel License Manager service that it needs is installed and running.
+ - These programs belong to their vendors and each one has its own license agreement. No paid license is included.
  - In live mode nothing is saved at the end of the session: activate/register licenses on every boot or keep the license files on a USB stick.
 
 PASSWORD AND NETWORK

@@ -1,14 +1,12 @@
-HDDLive 2.5.1 (Xubuntu 24.04.5 LTS) - LIST OF SOFTWARE
+HDDLive 2.5.2 (Xubuntu 24.04.5 LTS) - LIST OF SOFTWARE
 Build of 2026-12-28 (English ISO)
 ==============================================================================
 
-Full dpkg list (2373 packages):
+Full dpkg list (2377 packages):
 https://github.com/hawkinf/hddlive-osc/blob/main/docs/ALL-PACKAGES.md
 
-DMDE (Free Edition) and Hard Disk Sentinel belong to their vendors; no paid
-license is included. R-Studio, R-Linux, UFS Explorer and the original
-HDDSuperClone 2.3.3 are not in this ISO: their licenses forbid or do not grant
-redistribution.
+DMDE, R-Studio, R-Linux, UFS Explorer and Hard Disk Sentinel belong to their
+vendors and run in their free/trial editions (no license is included).
 
 CLONING AND IMAGING OF FAILING DRIVES
 ------------------------------------------------------------------------------
@@ -38,11 +36,19 @@ CLONING AND IMAGING OF FAILING DRIVES
 * qemu-utils (qemu-img, qemu-nbd) - 1:8.2.2+ds-0ubuntu1.20 - convert and mount
     VMDK/VHD/QCOW2
 * rclone - 1.76.1 - upload to Drive, OneDrive, S3, SFTP, SMB...
+* HDDSuperClone (legacy) - 2.3.3_20220430 - original cloner, kept as a
+    fallback
+* HDDSCViewer (legacy) + 47 hddscripts - 1.0_20220212 - log viewer and shell
+    scripts of the original HDDSuperClone
 
 FILE AND PARTITION RECOVERY
 ------------------------------------------------------------------------------
 * DMDE - 4.4.4.842 (stable) and 4.5.0.849 Beta (GTK3) - disk editor and
     logical recovery
+* R-Studio - 5.5.191869 - professional multi-filesystem recovery
+* R-Linux - 6.5.191754 - recovery for ext2/3/4 (and newer Btrfs/XFS support)
+* UFS Explorer Professional Recovery - vendor version of October 2026 - cross-
+    platform recovery with strong RAID/NAS support
 * TestDisk / PhotoRec - 7.2 (static) and 7.3-WIP - partition recovery and
     signature carving
 * QPhotoRec - 7.2 (Qt5) - PhotoRec with a graphical interface
@@ -269,8 +275,12 @@ MORE RECOVERY, SECURITY AND NETWORK TOOLS
 * xrdp - 0.9.24-4ubuntu0.1 - remote desktop, off by default; turn it on with
     hddlive-rdp
 
-AI ASSISTANTS (OPEN SOURCE)
+AI ASSISTANTS
 ------------------------------------------------------------------------------
+* Claude Desktop - 20.3155.2 - AI assistant, desktop app; needs internet and an account
+* Claude Code - 2.1.352 - AI assistant, terminal; needs internet and an account
+* ChatGPT (desktop) - 26.1218.102019 - AI assistant, desktop app; needs internet and an account
+* Grok Build - 1.0.121 - AI assistant, terminal; needs internet and an account
 * OpenCode (desktop and terminal) - 2.6.7 - AI assistant for any provider;
     needs internet and your own account
 * Codex CLI - 0.180.0 - OpenAI coding agent for the terminal; needs internet

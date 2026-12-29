@@ -4,9 +4,20 @@ Newest first. Applies to the Xubuntu 24.04 based image built by the scripts in `
 
 Numbering: `MAJOR.MINOR.PATCH`. MAJOR = new system base, MINOR = new programs or features, PATCH = fixes only. Versions before 2.5.0 were numbered afterwards; those ISOs do not show a number. 2.4.0 was an internal version and was not published.
 
+## 2.5.2 — 2026-12-28 — R-Studio, R-Linux, UFS Explorer and HDDSuperClone back in the ISO, and more AI assistants
+
+ISO: `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes, SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.2/).
+
+* **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3** (removed in 2.5.1) are back in the published ISO, with the authorization of their vendors. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
+* **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO too, with the authorization of their vendors. They need internet and your own account.
+* All other programs and versions are those of 2.5.1.
+
+### Tests (QEMU virtual machine)
+* Boot to the desktop in BIOS and UEFI. Self-test: **114 OK, 0 failed**. All 227 Desktop shortcuts opened, 0 failed.
+
 ## 2.5.1 — 2026-12-28 — programs that cannot be redistributed removed from the ISO
 
-ISO: `hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes, SHA-256 `64ec2b5b649c51987df3d58e5a9751157d03b4e5e1cd11e6184bbbc94cfefd6d`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.1/).
+ISO: `hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes, SHA-256 `64ec2b5b649c51987df3d58e5a9751157d03b4e5e1cd11e6184bbbc94cfefd6d`. Replaced by 2.5.2.
 
 This version replaces 2.5.0 and the ISO of October 2026, which were taken off the download page.
 

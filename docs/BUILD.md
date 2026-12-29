@@ -70,7 +70,7 @@ Environment variables:
 | `ACCEPT_UFS_EULA` | unset | Must be `yes` for step 11 to run (see [step 11](#step-notes)). |
 | `ONLY` | unset | Step 08 only: space-separated list of item names (for example `ONLY="partclone gparted"`) to rebuild only those. |
 | `REPACK_ONLY` | unset | Step 05 only: `1` skips cleanup and squashfs and only regenerates the boot menus, `md5sum.txt` and the ISO. |
-| `WITH_PROPRIETARY_AI` | `no` | Step 02b only: `yes` also downloads Claude Desktop, Claude Code, ChatGPT and Grok Build. Their vendors do not allow redistribution, so an image that contains them is for your own use. |
+| `WITH_PROPRIETARY_AI` | `no` | Step 02b only: `yes` also downloads Claude Desktop, Claude Code, ChatGPT and Grok Build. They are proprietary: an image that contains them is for your own use, unless you have the authorization of their vendors. |
 | `USBMODE`, `ENTRY_DOWN` | unset | Used by `07-test.py` (see [section 10](#10-testing-with-qemu)). |
 
 Layout created under `$BUILD_ROOT`:
@@ -112,7 +112,7 @@ Notes:
 - Make sure the scripts have **LF** line endings (see [pitfalls](#9-pitfalls-and-lessons-learned)) and are readable by root.
 - Run long steps under `nohup`/`tmux`; for example `nohup bash build/08-newer.sh > logs/08.out 2>&1 &`.
 - Step 01 refuses to run if `iso-src/` or `rootfs/` is not empty. To start over, remove `rootfs/` and `iso-src/` yourself (the chroot mounts are private and already gone, so a plain `rm -rf` is safe, but double-check the path first).
-- The result is `$BUILD_ROOT/out/hddlive-2.5.1-EN-amd64.iso` plus a `.sha256` file next to it. The file name comes from `NEW_ISO_NAME` in `00-common.sh`.
+- The result is `$BUILD_ROOT/out/hddlive-2.5.2-EN-amd64.iso` plus a `.sha256` file next to it. The file name comes from `NEW_ISO_NAME` in `00-common.sh`.
 
 ## 5. The pipeline
 
@@ -176,7 +176,7 @@ xorriso -as mkisofs -r -V "HDDLive 24.04.5" -J -joliet-long -cache-inodes -iso-l
   -c /boot.catalog -b /boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 \
      -boot-info-table --grub2-boot-info \
   -eltorito-alt-boot -e '--interval:appended_partition_2:::' -no-emul-boot -boot-load-size 10160 \
-  -o out/hddlive-2.5.1-EN-amd64.iso iso-src
+  -o out/hddlive-2.5.2-EN-amd64.iso iso-src
 ```
 
    BIOS boots from the GRUB El Torito image, UEFI from the appended FAT partition (`efi-part.img`, taken unchanged from the base ISO), and the GPT/MBR layout lets the same file be written to a USB stick.
@@ -231,11 +231,11 @@ Read these before changing the scripts. Most were found the hard way while build
 
 ```bash
 # BIOS (CD-ROM)
-python3 build/07-test.py bios out/hddlive-2.5.1-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
+python3 build/07-test.py bios out/hddlive-2.5.2-EN-amd64.iso test/bios --cmds build/07-cmds-final.txt
 # UEFI (OVMF)
-python3 build/07-test.py uefi out/hddlive-2.5.1-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
+python3 build/07-test.py uefi out/hddlive-2.5.2-EN-amd64.iso test/uefi --cmds build/07-cmds-final.txt
 # the same ISO as a USB stick (qemu-xhci + usb-storage)
-USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.1-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
+USBMODE=1 python3 build/07-test.py bios out/hddlive-2.5.2-EN-amd64.iso test/usb --cmds build/07-cmds-final.txt
 ```
 
 What it does:
@@ -249,7 +249,7 @@ What it does:
 For a manual look without the script:
 
 ```bash
-qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -vga std -cdrom out/hddlive-2.5.1-EN-amd64.iso -boot d
+qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -vga std -cdrom out/hddlive-2.5.2-EN-amd64.iso -boot d
 # UEFI: add the OVMF pflash drives, e.g.
 #   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd
 #   -drive if=pflash,format=raw,file=/path/to/copy-of/OVMF_VARS_4M.fd
@@ -279,7 +279,7 @@ Linux:
 ```bash
 lsblk -o NAME,SIZE,MODEL,TRAN            # identify the stick, e.g. /dev/sdX (not a partition like sdX1)
 sudo umount /dev/sdX* 2>/dev/null
-sudo dd if=out/hddlive-2.5.1-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=out/hddlive-2.5.2-EN-amd64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
