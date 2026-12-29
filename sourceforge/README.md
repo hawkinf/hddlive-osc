@@ -10,7 +10,7 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 
 ## Changed in 2.5.2
 
-R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, removed in 2.5.1, are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added, with the authorization of their vendors.
+R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added.
 
 ## New in 2.5.0
 
