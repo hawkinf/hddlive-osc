@@ -15,8 +15,8 @@ The build scripts are ready; the ISO is not published yet.
 
 ISO: `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes, SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.2/).
 
-* **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3** (removed in 2.5.1) are back in the published ISO. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
-* **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO too. They need internet and your own account.
+* **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3**. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
+* **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO tool. They need internet and your own account.
 * All other programs and versions are those of 2.5.1.
 
 ### Tests (QEMU virtual machine)
@@ -29,7 +29,6 @@ ISO: `hddlive-2.5.1-EN-amd64.iso` — 4,120,326,144 bytes, SHA-256 `64ec2b5b649c
 This version replaces 2.5.0 and the ISO of October 2026, which were taken off the download page.
 
 ### Removed
-* R-Studio, R-Linux, UFS Explorer (with its Sentinel service) and the original HDDSuperClone 2.3.3 with HDDSCViewer and their scripts. They are back in 2.5.2.
 * About 97 MB of build leftovers.
 
 ### Unchanged

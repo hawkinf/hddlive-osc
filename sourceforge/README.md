@@ -10,7 +10,7 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 
 ## Changed in 2.5.2
 
-R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, removed in 2.5.1, are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added.
+R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added.
 
 ## New in 2.5.0
 
@@ -60,7 +60,7 @@ R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, removed in
 
 ## Third-party software and licenses
 
-Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. The DMDE Free Edition is for non-commercial use (license in `/opt/dmde/eula.txt`). The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
+Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. R-Studio, R-Linux, UFS Explorer, HDDSuperClone, Claude (desktop and terminal), ChatGPT and Grok Build. The DMDE Free Edition is for non-commercial use (license in `/opt/dmde/eula.txt`). The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
 
 ## Checksum
 `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes
