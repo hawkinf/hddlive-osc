@@ -284,8 +284,8 @@ The 65 OpenSuperClone scripts live in `/usr/bin/oscscripts/` and the 47 legacy s
 | Program | Version | Source | What it does |
 |---|---|---|---|
 | OpenCode (desktop and terminal) | 2.6.7 | upstream | AI assistant for any provider; needs internet and your own account |
-| Claude Desktop | 20.3155.2 | vendor package (proprietary, included with authorization) | AI assistant, desktop app; needs internet and your own account |
-| Claude Code | 2.1.352 | vendor package (proprietary, included with authorization) | AI assistant, terminal; needs internet and your own account |
-| ChatGPT (desktop) | 26.1218.102019 | vendor package (proprietary, included with authorization) | AI assistant, desktop app; needs internet and your own account |
-| Grok Build | 1.0.121 | vendor package (proprietary, included with authorization) | AI assistant, terminal; needs internet and your own account |
+| Claude Desktop | 20.3155.2 | vendor package | AI assistant, desktop app; needs internet and your own account |
+| Claude Code | 2.1.352 | vendor package | AI assistant, terminal; needs internet and your own account |
+| ChatGPT (desktop) | 26.1218.102019 | vendor package | AI assistant, desktop app; needs internet and your own account |
+| Grok Build | 1.0.121 | vendor package | AI assistant, terminal; needs internet and your own account |
 | Codex CLI | 0.180.0 | upstream | OpenAI coding agent for the terminal; needs internet and your own account |
