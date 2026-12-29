@@ -1,6 +1,6 @@
 # HDDLive — a data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
 
-**Current version: 2.5.2** (2026-12-28) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.6.0/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
+**Current version: 2.6.0** (2026-12-29) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.6.0/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
 
 ![HDDLive desktop](docs/images/01-desktop.png)
 
@@ -38,7 +38,7 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 ## Disadvantages and limitations
 
 * **Secure Boot** — OpenSuperClone's *Virtual Disk* mode needs the unsigned DKMS module, so **Secure Boot must be off**.
-* **It is a live system** — nothing persists after shutdown (images, logs, licenses must be saved to an external disk), and the image is large (4.3 GB) and wants RAM (several GB recommended, more for Autopsy).
+* **It is a live system** — nothing persists after shutdown (images, logs, licenses must be saved to an external disk), and the image is large (5.2 GB) and wants RAM (several GB recommended, more for Autopsy).
 * **Commercial programs are not unlocked** — DMDE, R-Studio, R-Linux, UFS Explorer and Hard Disk Sentinel belong to their vendors; you need your own license for the full versions. Building your own image takes about an hour and needs a Linux host, ~40 GB free and internet access.
 * **A very new kernel (7.0) and many freshly compiled tools** can carry regressions that long-term-supported versions do not; the distro versions of most tools remain installed so you can compare.
 * **Software cannot fix hardware** — clicking or non-spinning drives, failed heads or damaged platters need a clean-room lab; powering them up repeatedly makes things worse. Dedicated hardware imagers are still the right tool for severely damaged drives.

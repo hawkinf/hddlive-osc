@@ -159,7 +159,6 @@ HARDWARE DIAGNOSTICS
 FORENSICS AND ANALYSIS
 ------------------------------------------------------------------------------
 * The Sleuth Kit - 4.15.0 - mmls, fls, icat, tsk_recover, mactime...
-* Autopsy - 4.23.1 - graphical forensic platform
 * wxHexEditor - 0.24+repack-2build3 - hex editor for disks and huge images
 * GHex - 46.0-1build1 - simple hex editor
 * hexedit - 1.6-1 - terminal hex editor
