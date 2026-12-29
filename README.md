@@ -6,7 +6,7 @@
 
 Build scripts and documentation for **HDDLive**, a bootable live system for data recovery and disk cloning. It is a modern, fully scripted rebuild of the old "HDDLive" ISO (Xubuntu 18.04 + HDDSuperClone): **Xubuntu 24.04.5**, **kernel 7.0**, **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone)** (with its virtual-disk driver built through DKMS) and a large kit of cloning, recovery, forensic, RAID/crypto and diagnostics tools — most of them in their **newest upstream versions**.
 
-> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO with the authorization of their vendors. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
+> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
 
 ## What is this distribution?
 
