@@ -1,0 +1,342 @@
+#!/bin/bash
+# hddlive-update - updates an HDDLive ALREADY INSTALLED on a disk to the version of this live media.
+# Run it from the live session of the new version:  sudo hddlive-update
+# How it works: the new system is fully prepared in /.hddlive-new (the old one stays intact), receives the users, passwords, network, licenses and settings of the
+# old one, and only then the folders are swapped by renaming. The old one stays in /.hddlive-old-DATE so you can go back (--restore).
+# Generated from one bilingual template (PT-BR/EN).
+set -uo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage:  sudo hddlive-update                        wizard: finds the installed HDDLive and updates it
+      sudo hddlive-update --root PART [options] updates the HDDLive on partition PART
+      sudo hddlive-update --restore [--root PART]  goes back to the system from before the update
+      sudo hddlive-update --clean [--root PART]    deletes the copy of the previous system (frees space)
+
+Options
+  --plan             only checks and shows what would be done; changes nothing
+  --squashfs PATH    filesystem.squashfs of the new version (found automatically on the live media)
+  --grub-disk DISK   disk that receives GRUB for BIOS/Legacy boot (default: the disk of the partition)
+  --force            allows installing the same version or an older one
+  --yes              skips the typed confirmation
+
+Kept: /home, users and passwords, machine name, language, keyboard, time zone, saved networks, SSH, printers, /etc/fstab, /root and the licenses already
+activated (DMDE, R-Studio, UFS Explorer). The DMDE license comes ONLY from the installed system, never from the media.
+Replaced: the system and the programs. Packages you installed must be installed again: the list is in /root/hddlive-update-packages.txt.
+USAGE
+}
+
+ACT=update; ROOT=""; SQ=""; GRUBDISK=""; YES=0; PLAN=0; FORCE=0; T=/target-update
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --restore) ACT=restore; shift ;;
+    --clean) ACT=clean; shift ;;
+    --root) ROOT="${2:-}"; shift 2 ;;
+    --squashfs) SQ="${2:-}"; shift 2 ;;
+    --grub-disk) GRUBDISK="${2:-}"; shift 2 ;;
+    --plan) PLAN=1; shift ;;
+    --force) FORCE=1; shift ;;
+    --yes) YES=1; shift ;;
+    *) echo "unknown option: $1" >&2; usage; exit 2 ;;
+  esac
+done
+if [ "$(id -u)" -ne 0 ]; then
+  A=(); [ "$ACT" = update ] || A+=(--"$ACT"); [ -z "$ROOT" ] || A+=(--root "$ROOT"); [ -z "$SQ" ] || A+=(--squashfs "$SQ"); [ -z "$GRUBDISK" ] || A+=(--grub-disk "$GRUBDISK")
+  [ $PLAN = 0 ] || A+=(--plan); [ $FORCE = 0 ] || A+=(--force); [ $YES = 0 ] || A+=(--yes)
+  exec sudo bash "$0" "${A[@]}"
+fi
+
+LOG=/tmp/hddlive-update.log; : > "$LOG"
+say() { echo "$*" | tee -a "$LOG"; }
+step() { say ""; say "== $*"; }
+die() { say "ERROR: $*"; exit 1; }
+ask() { local a; read -r -p "$1" a || return 1; REPLY_TXT="$a"; }
+for t in unsquashfs lsblk blkid findmnt chroot grub-install; do command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"; done
+
+ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+BIOSBOOT_GUID=21686148-6449-6e6f-744e-656564454649
+EFI=0; [ -d /sys/firmware/efi ] && EFI=1
+relval() { sed -n "s/^$2=\"\\{0,1\\}\\([^\"]*\\)\"\\{0,1\\}\$/\\1/p" "$1/etc/hddlive-release" 2>/dev/null | head -n1; }
+version_of() { local v; v=$(relval "$1" HDDLIVE_VERSION); if [ -n "$v" ]; then echo "$v $(relval "$1" HDDLIVE_EDITION)"; else echo "(before 2.5.0)"; fi; }
+is_hddlive() { [ -f "$1/etc/fstab" ] && [ -d "$1/usr/bin" ] && { [ -f "$1/etc/hddlive-release" ] || [ -d "$1/usr/share/hddlive" ] || [ -x "$1/usr/local/bin/hddlive-selftest" ]; }; }
+disk_of() { local p; p=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n1); [ -n "$p" ] && echo "/dev/$p"; }
+# system folders that are swapped; /home, /srv, /mnt, /media and everything not listed here stay where they are
+SYSDIRS="bin sbin lib lib32 lib64 libx32 bin.usr-is-merged sbin.usr-is-merged lib.usr-is-merged usr etc opt var boot root"
+
+# ---- 1. find the installed HDDLive
+LIVE=1; findmnt -no FSTYPE / | grep -q overlay || LIVE=0
+if [ $LIVE = 0 ] && [ "$ACT" != clean ]; then
+  die "this is the installed system, in use. Start the PC from the USB stick of the new HDDLive and run the update shortcut there."
+fi
+if [ $LIVE = 0 ]; then
+  T=""; ROOT=$(findmnt -no SOURCE /)
+else
+  mkdir -p "$T"; mountpoint -q "$T" && die "$T is already mounted; close any other update in progress"
+fi
+MNT=0
+cleanup() { [ $MNT = 1 ] && umount -R "$T" 2>/dev/null; return 0; }
+trap cleanup EXIT
+mount_root() { mount "$1" "$T" || die "could not mount $1"; MNT=1; }
+if [ $LIVE = 1 ] && [ -z "$ROOT" ]; then
+  FOUND=(); DESC=()
+  while read -r d; do
+    [ -n "$(lsblk -nro MOUNTPOINT "$d" | tr -d '\n')" ] && continue
+    mount -o ro,noload "$d" "$T" 2>/dev/null || continue
+    if is_hddlive "$T"; then FOUND+=("$d"); DESC+=("HDDLive $(version_of "$T"), $(cat "$T/etc/hostname" 2>/dev/null), $(lsblk -dno SIZE "$d" | xargs), $(lsblk -dno MODEL "$(disk_of "$d")" | xargs)"); fi
+    umount "$T"
+  done < <(lsblk -lpno NAME,TYPE,FSTYPE | awk '$2=="part" && $3=="ext4"{print $1}')
+  [ ${#FOUND[@]} -gt 0 ] || die "no installed HDDLive was found on the disks of this PC. For a new installation use the 'Install HDDLive to disk' shortcut."
+  say "Installed HDDLive found:"
+  for i in "${!FOUND[@]}"; do say "  $((i+1))) ${FOUND[$i]}  (${DESC[$i]})"; done
+  if [ ${#FOUND[@]} -eq 1 ]; then ROOT="${FOUND[0]}"
+  else
+    while :; do ask "Number of the one to use: " || die "no input"; [[ "$REPLY_TXT" =~ ^[0-9]+$ ]] && [ "$REPLY_TXT" -ge 1 ] && [ "$REPLY_TXT" -le ${#FOUND[@]} ] && break; done
+    ROOT="${FOUND[$((REPLY_TXT-1))]}"
+  fi
+fi
+if [ $LIVE = 1 ]; then
+  [ -b "$ROOT" ] || die "$ROOT is not a block device"
+  [ -z "$(lsblk -nro MOUNTPOINT "$ROOT" | tr -d '\n')" ] || die "$ROOT is mounted; unmount it first"
+  if [ $PLAN = 1 ]; then mount -o ro,noload "$ROOT" "$T" || die "could not mount $ROOT"; MNT=1; else mount_root "$ROOT"; fi
+fi
+is_hddlive "$T" || [ "$ACT" = restore ] || die "$ROOT does not hold an installed HDDLive"
+backups() { ls -d "$T"/.hddlive-old-* 2>/dev/null | sort; }
+ESPDEV=""; ESPID=$(awk '$2=="/boot/efi"{print $1; exit}' "$T/etc/fstab" 2>/dev/null)
+case "$ESPID" in UUID=*) ESPDEV=$(blkid -U "${ESPID#UUID=}") ;; /dev/*) ESPDEV="$ESPID" ;; esac
+
+# ---- 2. GRUB: checked BEFORE anything is changed
+DOBIOS=0
+plan_grub() {
+  [ -n "$GRUBDISK" ] || GRUBDISK=$(disk_of "$ROOT")
+  [ -b "$GRUBDISK" ] || die "cannot find the disk of $ROOT"
+  local ptt bb=0; ptt=$(blkid -p -o value -s PTTYPE "$GRUBDISK" 2>/dev/null)
+  lsblk -lpno NAME,PARTTYPE "$GRUBDISK" 2>/dev/null | awk -v e="$BIOSBOOT_GUID" 'tolower($2)==e{f=1} END{exit !f}' && bb=1
+  if dd if="$GRUBDISK" bs=512 count=1 2>/dev/null | grep -aq GRUB; then DOBIOS=1
+  elif [ $EFI = 0 ]; then die "GRUB is not on $GRUBDISK. Give the boot disk with --grub-disk"; fi
+  [ "$ptt" != gpt ] || [ $bb = 1 ] || DOBIOS=0
+  if [ $EFI = 1 ] && [ -z "$ESPDEV" ]; then die "the PC started in UEFI mode, but the installed HDDLive uses BIOS/Legacy boot. Start the USB stick in Legacy mode."; fi
+  [ -z "$ESPID" ] || [ -b "$ESPDEV" ] || die "the EFI partition in fstab was not found: $ESPID"
+  [ $DOBIOS = 1 ] || [ -n "$ESPDEV" ] || die "cannot tell where to reinstall GRUB; use --grub-disk"
+}
+bind_on() { local d; for d in dev dev/pts proc sys run; do mkdir -p "$T/$d"; mount --bind "/$d" "$T/$d" || return 1; done; }
+bind_off() { local d; for d in run sys proc dev/pts dev; do mountpoint -q "$T/$d" && { umount -R "$T/$d" 2>/dev/null || umount -l "$T/$d"; }; done; return 0; }
+install_grub() {   # on the system in $T
+  local rc=0 bid nv ours fb s
+  if [ -n "$ESPDEV" ]; then mkdir -p "$T/boot/efi"; mount "$ESPDEV" "$T/boot/efi" || return 1; fi
+  bind_on || { bind_off; return 1; }
+  chroot "$T" update-initramfs -u -k all >>"$LOG" 2>&1 || rc=1
+  if [ $rc = 0 ] && [ $DOBIOS = 1 ]; then chroot "$T" grub-install --target=i386-pc "$GRUBDISK" >>"$LOG" 2>&1 || rc=1; fi
+  if [ $rc = 0 ] && [ -n "$ESPDEV" ]; then
+    bid=HDDLive; [ -d "$T/boot/efi/EFI/HDDLive" ] || { [ -d "$T/boot/efi/EFI/ubuntu" ] && bid=ubuntu; }
+    nv=""; [ $EFI = 1 ] || nv=--no-nvram
+    chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=$bid --no-extra-removable $nv >>"$LOG" 2>&1 || rc=1
+    # fallback path: only when it is already ours (dedicated disk) or nobody owns it
+    ours=0; fb="$T/boot/efi/EFI/BOOT/BOOTX64.EFI"
+    if [ ! -e "$fb" ]; then ours=1; else for s in "$T"/usr/lib/shim/shimx64.efi.signed.* "$T"/.hddlive-*/usr/lib/shim/shimx64.efi.signed.*; do cmp -s "$fb" "$s" && ours=1; done; fi
+    if [ $rc = 0 ] && { [ $ours = 1 ] || [ ! -d "$T/boot/efi/EFI/Microsoft" ]; }; then
+      chroot "$T" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram >>"$LOG" 2>&1 || true
+    fi
+  fi
+  [ -z "$ESPDEV" ] || umount "$T/boot/efi" || true      # os-prober only finds Windows with the ESP released
+  if [ $rc = 0 ]; then chroot "$T" update-grub >>"$LOG" 2>&1 || rc=1; fi
+  bind_off; return $rc
+}
+# swap by renaming: the current system goes to $1 and the one in $2 takes its place
+swap_system() {
+  local d; mkdir -p "$1" && chmod 700 "$1" || return 1
+  for d in $SYSDIRS; do
+    if [ -e "$T/$d" ] || [ -L "$T/$d" ]; then mv -T "$T/$d" "$1/$d" || return 1; fi
+    if [ -e "$2/$d" ] || [ -L "$2/$d" ]; then mv -T "$2/$d" "$T/$d" || return 1; fi
+  done
+  sync
+}
+# undoes a swap, even one that stopped half way: only touches what was already moved
+undo_swap() {
+  local d; for d in $SYSDIRS; do
+    if [ -e "$1/$d" ] || [ -L "$1/$d" ]; then
+      if [ -e "$T/$d" ] || [ -L "$T/$d" ]; then mv -T "$T/$d" "$2/$d" || return 1; fi
+      mv -T "$1/$d" "$T/$d" || return 1
+    fi
+  done; sync; rmdir "$1" 2>/dev/null; return 0
+}
+
+# ---- delete the copy of the previous system
+if [ "$ACT" = clean ]; then
+  mapfile -t BK < <(backups); [ ${#BK[@]} -gt 0 ] || { say "There is no copy of a previous system."; exit 0; }
+  say "Copies of the previous system:"; for b in "${BK[@]}"; do say "  ${b#"$T"}  $(du -sh "$b" 2>/dev/null | cut -f1)"; done
+  [ $PLAN = 0 ] || exit 0
+  if [ $YES = 0 ]; then ask "Delete for good? After this you cannot go back to the previous version. Type DELETE: "; [ "${REPLY_TXT:-}" = DELETE ] || die "cancelled"; fi
+  for b in "${BK[@]}"; do case "$b" in "$T"/.hddlive-old-*) rm -rf --one-file-system -- "$b" ;; esac; done
+  say "Copy deleted."; exit 0
+fi
+
+# ---- go back to the previous system
+if [ "$ACT" = restore ]; then
+  OLD=$(backups | tail -n1); [ -n "$OLD" ] && [ -d "$OLD/usr" ] || die "there is no copy of a previous system on $ROOT"
+  [ -n "$ESPID" ] || ESPID=$(awk '$2=="/boot/efi"{print $1; exit}' "$OLD/etc/fstab"); case "$ESPID" in UUID=*) ESPDEV=$(blkid -U "${ESPID#UUID=}") ;; esac
+  plan_grub
+  say "Go back from HDDLive $(version_of "$T") to HDDLive $(version_of "$OLD") ($ROOT)"
+  say "Your files in /home do not change. The current version is kept and can be deleted with --clean."
+  [ $PLAN = 0 ] || exit 0
+  if [ $YES = 0 ]; then ask "Type RESTORE to continue: "; [ "${REPLY_TXT:-}" = RESTORE ] || die "cancelled"; fi
+  SAVE="$T/.hddlive-old-0-$(date +%Y%m%d-%H%M%S)"      # "0-": sorts first, so another --restore does not pick this one
+  if ! swap_system "$SAVE" "$OLD"; then undo_swap "$SAVE" "$OLD"; die "could not swap the folders; nothing changed"; fi
+  rmdir "$OLD" 2>/dev/null
+  step "Reinstalling GRUB"
+  install_grub || die "the previous system is back, but GRUB failed (see $LOG). Use Boot-Repair."
+  sync; say ""; say "DONE. Restart without the USB stick."; exit 0
+fi
+
+# ---- 3. update checks
+if [ -z "$SQ" ]; then for c in /cdrom/casper/filesystem.squashfs /run/live/medium/casper/filesystem.squashfs; do [ -f "$c" ] && { SQ="$c"; break; }; done; fi
+[ -f "$SQ" ] || die "filesystem.squashfs not found; give it with --squashfs PATH"
+NEWREL=$(unsquashfs -cat "$SQ" etc/hddlive-release 2>/dev/null); NEWV=$(sed -n 's/^HDDLIVE_VERSION="\(.*\)"/\1/p' <<<"$NEWREL"); NEWE=$(sed -n 's/^HDDLIVE_EDITION="\(.*\)"/\1/p' <<<"$NEWREL")
+[ -n "$NEWV" ] || die "the media has no version number; it must be HDDLive 2.5.0 or newer"
+OLDV=$(relval "$T" HDDLIVE_VERSION);
+if [ -n "$OLDV" ] && [ $FORCE = 0 ]; then
+  [ "$OLDV" != "$NEWV" ] || die "the installed HDDLive is already $NEWV. Use --force to reinstall."
+  [ "$(printf '%s\n%s\n' "$OLDV" "$NEWV" | sort -V | tail -n1)" = "$NEWV" ] || die "the installed HDDLive ($OLDV) is newer than the one on this media ($NEWV)."
+fi
+awk '!/^#/ && ($2=="/usr"||$2=="/var"||$2=="/etc"||$2=="/opt"||$2=="/boot"||$2=="/root"){f=1} END{exit !f}' "$T/etc/fstab" && die "an installation with /boot, /usr, /var or /opt on a separate partition is not supported"
+plan_grub
+STALE=0; [ ! -e "$T/.hddlive-new" ] || STALE=$(du -sxk "$T/.hddlive-new" | cut -f1)      # leftover of an interrupted attempt
+SZ=$(cat "$(dirname "$SQ")/filesystem.size" 2>/dev/null); [[ "$SZ" =~ ^[0-9]+$ ]] || SZ=$((13*1024*1024*1024))
+NEED=$((SZ/1024 + 1048576)); FREE=$(( $(df -Pk "$T" | awk 'NR==2{print $4}') + STALE ))
+gb() { awk -v k="$1" 'BEGIN{printf "%d", (k+1048575)/1048576}'; }
+say ""; say "================ PLAN ================"
+say "Partition ........ $ROOT ($(lsblk -dno SIZE "$ROOT" | xargs), $(lsblk -dno MODEL "$(disk_of "$ROOT")" | xargs))"
+say "Update ........ HDDLive $(version_of "$T")  ->  HDDLive $NEWV $NEWE"
+say "Space ........... needs $(gb $NEED) GB, free $(gb $FREE) GB"
+say "GRUB ............. $([ $DOBIOS = 1 ] && echo "BIOS: $GRUBDISK ")$([ -n "$ESPDEV" ] && echo "UEFI: $ESPDEV (not formatted)")"
+say "Kept ........... /home, users and passwords, network, language, keyboard, SSH, printers and activated licenses"
+say "Old system ... kept in /.hddlive-old-DATE (go back with --restore, delete with --clean)"
+say "Not carried ........ programs you installed and data in /opt, /usr/local, /var/lib and /var/www: they stay in the copy of the old system"
+say "========================================"
+[ $FREE -ge $NEED ] || die "not enough space on this partition. Free some files, delete an old copy (hddlive-update --clean) or enlarge the partition with GParted."
+[ $PLAN = 0 ] || { say "(plan only: nothing was changed)"; exit 0; }
+if [ $YES = 0 ]; then
+  say "Back up anything important. Do not turn the PC off during the update."
+  ask "Type UPDATE to continue: "; [ "${REPLY_TXT:-}" = UPDATE ] || die "cancelled"
+fi
+
+# ---- 4. prepare the new system next to the old one
+N="$T/.hddlive-new"
+[ ! -e "$N" ] || rm -rf --one-file-system -- "$T/.hddlive-new"
+step "Copying the new system (a few minutes; the old one stays intact)"
+mkdir "$N" && chmod 700 "$N" || die "could not create $N"
+unsquashfs -f -d "$N" "$SQ" 2>>"$LOG" | tail -n 4 | tee -a "$LOG"; [ "${PIPESTATUS[0]}" -eq 0 ] || { rm -rf --one-file-system -- "$T/.hddlive-new"; die "copy failed; the old system was not changed"; }
+chmod 700 "$N"
+
+step "Bringing over users, network, licenses and settings"
+fail4() { rm -rf --one-file-system -- "$T/.hddlive-new"; die "$1; the old system was not changed"; }
+keep() { local p; for p in "$@"; do if [ -e "$T/$p" ] || [ -L "$T/$p" ]; then rm -rf -- "${N:?}/$p"; mkdir -p "$N/$(dirname "$p")"; cp -a "$T/$p" "$N/$p" || fail4 "could not copy $p"; fi; done; }
+keep etc/fstab etc/crypttab etc/hostname etc/hosts etc/machine-id etc/adjtime etc/timezone etc/localtime etc/default/locale etc/locale.conf etc/vconsole.conf etc/locale.gen etc/default/keyboard etc/default/console-setup etc/default/grub \
+     etc/ssh etc/NetworkManager/system-connections etc/wpa_supplicant etc/wireguard etc/openvpn etc/samba/smb.conf etc/exports etc/cups/printers.conf etc/cups/ppd etc/X11/xorg.conf etc/lightdm/lightdm.conf \
+     etc/hasplm var/hasplm var/spool/cron/crontabs var/lib/bluetooth
+cp -an "$T"/etc/netplan/90-NM-* "$N/etc/netplan/" 2>/dev/null
+cp -an "$T"/etc/sudoers.d/. "$N/etc/sudoers.d/" 2>/dev/null
+cp -a "$T/root/." "$N/root/" || fail4 "/root"
+chroot "$N" ssh-keygen -A >>"$LOG" 2>&1   # only creates the missing ones
+chown root:crontab "$N/var/spool/cron/crontabs" 2>/dev/null
+# languages: generates the ones the old system used
+OLDLANG=$(sed -n 's/^LANG=//p' "$T/etc/default/locale" 2>/dev/null | tr -d '"')
+if [ -n "$OLDLANG" ] && [[ "$OLDLANG" =~ ^[A-Za-z_]+\.(UTF-8|utf8)$ ]]; then grep -q "^$OLDLANG" "$N/etc/locale.gen" 2>/dev/null || echo "$OLDLANG UTF-8" >> "$N/etc/locale.gen"; chroot "$N" locale-gen >>"$LOG" 2>&1; fi
+# bench protections the owner removed stay removed
+[ -e "$T/etc/udev/rules.d/99-disable-udisk-automount.rules" ] || rm -f "$N/etc/udev/rules.d/99-disable-udisk-automount.rules"
+
+# accounts: system ones come from the new version; people (UID 1000 to 59999) and the root password come from the old one
+people=$(awk -F: '$3>=1000 && $3<60000{print $1}' "$T/etc/passwd")
+[ -n "$people" ] || fail4 "no user was found on the installed system"
+for u in $people; do
+  grep -q "^$u:" "$N/etc/passwd" && continue
+  grep "^$u:" "$T/etc/passwd" >> "$N/etc/passwd"; grep "^$u:" "$T/etc/shadow" >> "$N/etc/shadow"
+  for f in subuid subgid; do grep "^$u:" "$T/etc/$f" 2>/dev/null >> "$N/etc/$f"; done
+done
+while IFS=: read -r g x gid m; do   # personal groups
+  [ "$gid" -ge 1000 ] && [ "$gid" -lt 60000 ] || continue
+  grep -q "^$g:" "$N/etc/group" || { echo "$g:$x:$gid:$m" >> "$N/etc/group"; echo "$g:!::$m" >> "$N/etc/gshadow"; }
+done < "$T/etc/group"
+for u in $people; do                # system groups the person belonged to (sudo, disk...)
+  for g in $(awk -F: -v u="$u" '{n=split($4,a,","); for(i=1;i<=n;i++) if(a[i]==u) print $1}' "$T/etc/group"); do
+    grep -q "^$g:" "$N/etc/group" && chroot "$N" usermod -aG "$g" "$u" >>"$LOG" 2>&1
+  done
+done
+rs=$(grep '^root:' "$T/etc/shadow") && { grep -v '^root:' "$N/etc/shadow" > "$N/etc/shadow.tmp"; { echo "$rs"; cat "$N/etc/shadow.tmp"; } > "$N/etc/shadow"; rm -f "$N/etc/shadow.tmp"; }
+chown root:shadow "$N/etc/shadow" "$N/etc/gshadow" 2>/dev/null; chroot "$N" chown root:shadow /etc/shadow /etc/gshadow; chmod 640 "$N/etc/shadow" "$N/etc/gshadow"
+chroot "$N" pwck -r -q >>"$LOG" 2>&1; for u in $people; do chroot "$N" id "$u" >>"$LOG" 2>&1 || fail4 "user $u did not reach the new system"; done
+
+# services the owner turned on (they ship turned off)
+for s in ssh xrdp xrdp-sesman; do
+  if ls "$T"/etc/systemd/system/*.wants/$s.service >/dev/null 2>&1; then chroot "$N" systemctl unmask $s >>"$LOG" 2>&1; chroot "$N" systemctl enable $s >>"$LOG" 2>&1 || true; fi
+done
+
+# only useful on the USB stick and would show as failed when booting from disk
+rm -f "$N"/etc/systemd/system/*.wants/casper-md5check.service
+
+# DMDE: the license comes ONLY from the installed system; the one on the media (if any) is removed
+for d in opt/dmde opt/dmde-beta; do
+  [ -f "$N/$d/dmde.ini" ] || continue
+  rm -f "$N/$d/license.key"; sed -i 's/^lickey=.*/lickey=/' "$N/$d/dmde.ini"
+  [ ! -s "$T/$d/license.key" ] || cp -a "$T/$d/license.key" "$N/$d/license.key"
+  L=$(sed -n 's/^lickey=\(..*\)/\1/p' "$T/$d/dmde.ini" 2>/dev/null | tr -d '\r' | head -n1)
+  if [ -n "$L" ]; then printf '%s' "$L" | awk 'NR==FNR{k=k $0; next} /^lickey=/{print "lickey=" k; next} {print}' - "$N/$d/dmde.ini" > "$N/$d/dmde.ini.tmp" && cat "$N/$d/dmde.ini.tmp" > "$N/$d/dmde.ini"; rm -f "$N/$d/dmde.ini.tmp"; chmod 600 "$N/$d/dmde.ini"; fi
+done
+grep -q '^lickey=.' "$N/opt/dmde/dmde.ini" 2>/dev/null && say "  DMDE: license of the installed system kept" || say "  DMDE: Free Edition"
+
+# packages that existed only on the old system
+pk() { dpkg-query --admindir="$1/var/lib/dpkg" -W -f='${db:Status-Abbrev} ${Package}\n' 2>/dev/null | awk '$1=="ii"{print $2}' | sort -u; }
+{ echo "# Packages of the previous system that do not exist in HDDLive $NEWV (includes old libraries). Install again the ones you had installed: sudo apt install NAME"
+  comm -23 <(pk "$T") <(pk "$N") | grep -vE '^(linux-(image|headers|modules|hwe|tools)|lib)'
+  echo; echo "# Folders and programs that existed only on the previous system (they are kept in /.hddlive-old-*):"
+  for d in opt usr/local/bin usr/local/sbin var/lib var/www; do comm -23 <(ls -A "$T/$d" 2>/dev/null | sort) <(ls -A "$N/$d" 2>/dev/null | sort) | sed "s|^|/$d/|"; done
+} > "$N/root/hddlive-update-packages.txt"
+
+# ---- 5. swap
+B="$T/.hddlive-old-$(date +%Y%m%d-%H%M%S)"
+step "Swapping the old system for the new one"
+trap '' INT TERM HUP
+back() {
+  say "Undoing: the old system goes back in place"
+  bind_off; mountpoint -q "$T/boot/efi" && umount "$T/boot/efi"
+  undo_swap "$B" "$N" || die "could not undo it. The old system is in ${B#"$T"} ($ROOT). Do not format; see $LOG"
+  [ "${1:-}" != grub ] || install_grub || say "WARNING: reinstall GRUB with Boot-Repair"
+  cp "$LOG" "$T/var/log/hddlive-update-failed.log" 2>/dev/null; rm -rf --one-file-system -- "$T/.hddlive-new"
+  die "the update failed and was undone. Log: $LOG"
+}
+swap_system "$B" "$N" || back
+step "Preparing the boot (initramfs and GRUB)"
+install_grub || back grub
+rmdir "$N" 2>/dev/null || { [ -z "$(ls -A "$N/home" "$N/srv" 2>/dev/null | grep -v ':$' | tr -d '\n')" ] && rm -rf --one-file-system -- "$T/.hddlive-new"; }
+
+# ---- 6. Desktop shortcuts of each user
+step "Updating the Desktop shortcuts"
+if H=$(awk '!/^#/ && $2=="/home"{print $1; exit}' "$T/etc/fstab") && [ -n "$H" ]; then
+  case "$H" in UUID=*) H=$(blkid -U "${H#UUID=}") ;; esac; [ -b "$H" ] && { mount "$H" "$T/home" || say "WARNING: could not mount the /home partition"; }
+fi
+OS="$B/etc/skel/Desktop"; NS="$T/etc/skel/Desktop"
+for u in $people; do
+  IFS=: read -r _ _ uid gid _ home _ < <(grep "^$u:" "$T/etc/passwd"); HD="$T$home"; case "$home" in /home/?*) ;; *) continue ;; esac
+  [ -d "$HD/Desktop" ] || continue
+  SAVED="$HD/HDDLive-old-shortcuts"
+  if [ -d "$OS" ]; then
+    # the untouched old shortcut goes away; what the person changed goes to HDDLive-old-shortcuts; their own files stay
+    ( cd "$OS" && find . ! -type d -print0 ) | while IFS= read -r -d '' f; do
+      [ -e "$HD/Desktop/$f" ] || [ -L "$HD/Desktop/$f" ] || continue
+      if cmp -s "$OS/$f" "$HD/Desktop/$f"; then rm -f -- "$HD/Desktop/$f"
+      else mkdir -p "$SAVED/$(dirname "$f")"; mv -- "$HD/Desktop/$f" "$SAVED/$f"; fi
+    done
+    ( cd "$OS" && find . -mindepth 1 -depth -type d -print0 ) | while IFS= read -r -d '' f; do rmdir -- "$HD/Desktop/$f" 2>/dev/null; done
+  fi
+  cp -a --update=none "$NS/." "$HD/Desktop/" 2>>"$LOG"
+  UD="$HD/.config/user-dirs.dirs"; DD=$(sed -n 's/^XDG_DESKTOP_DIR="\$HOME\/\(.*\)"/\1/p' "$UD" 2>/dev/null)
+  if [ ! -e "$UD" ]; then mkdir -p "$HD/.config"; cp "$T/etc/skel/.config/user-dirs.dirs" "$UD" 2>/dev/null
+  elif [ "$DD" != Desktop ] && [ -z "$(ls -A "$HD/${DD:-.nada}" 2>/dev/null)" ]; then sed -i 's|^XDG_DESKTOP_DIR=.*|XDG_DESKTOP_DIR="$HOME/Desktop"|' "$UD"; fi
+  chown -R "$uid:$gid" "$HD/Desktop" "$UD" 2>/dev/null; chown "$uid:$gid" "$HD/.config" 2>/dev/null; [ ! -d "$SAVED" ] || chown -R "$uid:$gid" "$SAVED"
+  say "  $u: OK"
+done
+cp "$LOG" "$T/var/log/hddlive-update.log"; sync
+say ""
+say "DONE. HDDLive updated to $NEWV $NEWE."
+say "Restart without the USB stick and check it. If everything is fine, free the space with: sudo hddlive-update --clean"
+say "To go back to the previous version: start from the USB stick and run: sudo hddlive-update --restore"

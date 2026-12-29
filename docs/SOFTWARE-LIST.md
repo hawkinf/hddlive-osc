@@ -1,6 +1,6 @@
 # Software and versions in the HDDLive image
 
-Generated from the built image (HDDLive 2.5.2, Xubuntu 24.04.5, 2026-12-28). Three sections:
+Generated from the built image (HDDLive 2.6.0, Xubuntu 24.04.5, 2026-12-29). Three sections:
 
 1. **System base** — OS, kernel, driver and runtimes.
 2. **Main programs** — what the image is for, with the version found in the image, where it comes from, and a one-line description.

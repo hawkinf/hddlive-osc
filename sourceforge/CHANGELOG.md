@@ -4,16 +4,24 @@ Newest first. Applies to the Xubuntu 24.04 based image built by the scripts in `
 
 Numbering: `MAJOR.MINOR.PATCH`. MAJOR = new system base, MINOR = new programs or features, PATCH = fixes only. Versions before 2.5.0 were numbered afterwards; those ISOs do not show a number. 2.4.0 was an internal version and was not published.
 
-## 2.6.0 — in preparation
+## 2.6.0 — 2026-12-29 — update an installed HDDLive, and disable ATA ports from the boot menu
 
-The build scripts are ready; the ISO is not published yet.
+ISO: `hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes, SHA-256 `f7d61de07de5cb694120500aea8159c321da03bfb2dd4fa68bfcf9c375ee7982`. [Download](https://sourceforge.net/projects/hawkinf/files/2.6.0/).
 
 * **Boot menu:** entries that disable ATA1, ATA2, ATA3 or ATA4, and a submenu that marks several ports (ATA1 to ATA8) at once. They replace the "disable ataX" entry, which had to be edited by hand.
-* **Fixed:** on a system set to another language the Desktop shortcuts could disappear.
+* **`hddlive-update`** and the "Update the installed HDDLive" shortcut: start from the new USB stick and update an HDDLive that is already on a disk. It keeps users, passwords, `/home`, networks, language, SSH and activated licenses. The old system is kept, so you can go back with `--restore`; if something fails, the update is undone by itself. See [docs/INSTALL-TO-DISK.md](https://github.com/hawkinf/hddlive-osc/blob/main/docs/INSTALL-TO-DISK.md).
+* **Wallpaper:** "by Aguinaldo Liesack Baptistini".
+* **Fixed:** on a system set to another language the Desktop shortcuts could disappear; installing next to Windows (UEFI) replaced an existing fallback boot file `EFI/BOOT/BOOTX64.EFI`; on the installed system SSH could not start (missing server keys) and the live media check showed as a failed service on every boot.
+* Programs and versions are those of 2.5.2.
+
+### Tests (QEMU virtual machine)
+* Boot to the desktop in BIOS and UEFI. Self-test: **115 OK, 0 failed**. All 228 Desktop shortcuts opened, 0 failed.
+* Boot submenu with ATA1 and ATA3 marked: the disks on those ports did not appear; the disc on ATA2 did.
+* `hddlive-update`: 2.3.0 → 2.5.2 → 2.6.0 in UEFI; rollback, clean-up, a simulated GRUB failure (undone by itself), a separate `/home`, and a disk shared with a simulated Windows partition (identical before and after).
 
 ## 2.5.2 — 2026-12-28 — R-Studio, R-Linux, UFS Explorer and HDDSuperClone back in the ISO, and more AI assistants
 
-ISO: `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes, SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`. [Download](https://sourceforge.net/projects/hawkinf/files/2.5.2/).
+ISO: `hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes, SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`. Replaced by 2.6.0.
 
 * **R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3**. No paid license is included: R-Studio runs as a demo and UFS Explorer as a trial until you activate your own license.
 * **AI assistants:** Claude (desktop and terminal), ChatGPT and Grok Build are now in the published ISO too. They need internet and your own account.

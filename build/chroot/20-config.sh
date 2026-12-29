@@ -92,6 +92,7 @@ mk . 91-DisableScreensaver "Disable Screensaver" "Turns off screen protection an
 guide . 92-Command-Guide "Guide: ALL terminal commands" 6-cli-tools.txt
 mk . 93-Install-to-disk "Install HDDLive to disk" "Graphical wizard: erase a disk or use just one partition (coexists with Windows)" "hddlive-root hddlive-installer" system-software-install false
 mk . 94-Whats-new "Version and what's new" "HDDLive version, main program versions and what changed" "hddlive-version --view" "tile:Version:#1f5fa8" true
+mk . 95-Update-installed "Update the installed HDDLive" "Updates an HDDLive that is already on a disk to this version (keeps users, files and licenses)" "bash -c 'hddlive-update; echo; read -p \"ENTER to close\"'" system-software-update true
 
 # ================= 1 Diagnosticar =================
 P=1-Diagnose
@@ -453,7 +454,7 @@ EOF
 cp "$D/README-HDDLive.txt" /usr/share/hddlive/README.txt
 
 # --- desktop icon order: column by column, 6 rows (xfdesktop reads ~/.config/xfce4/desktop/icons.screen.latest.rc when there is no file for the resolution) ---
-ORDER="@Home @Trash 1-Diagnose 2-Clone-First 3-Recover-Files 4-RAID-NAS-Encryption 5-Analyze-Images 6-Repair-Safely 7-Scripts-and-Legacy 8-Network-Internet 9-Utilities 10-Hardware-Tests 11-AI-Assistants 08-Terminal.desktop 01-OpenSuperClone.desktop 07-HDDSuperClone.desktop 04-UFS-Explorer.desktop 03-R-Studio.desktop 02-DMDE.desktop 05-DoubleCommander.desktop 91-DisableScreensaver.desktop 90-SelfTest.desktop 93-Install-to-disk.desktop README-HDDLive.txt 92-Command-Guide.desktop 94-Whats-new.desktop"
+ORDER="@Home @Trash 1-Diagnose 2-Clone-First 3-Recover-Files 4-RAID-NAS-Encryption 5-Analyze-Images 6-Repair-Safely 7-Scripts-and-Legacy 8-Network-Internet 9-Utilities 10-Hardware-Tests 11-AI-Assistants 08-Terminal.desktop 01-OpenSuperClone.desktop 07-HDDSuperClone.desktop 04-UFS-Explorer.desktop 03-R-Studio.desktop 02-DMDE.desktop 05-DoubleCommander.desktop 91-DisableScreensaver.desktop 90-SelfTest.desktop 93-Install-to-disk.desktop 95-Update-installed.desktop README-HDDLive.txt 92-Command-Guide.desktop 94-Whats-new.desktop"
 XDK=/etc/skel/.config/xfce4/desktop; mkdir -p "$XDK"
 { echo '[xfdesktop-version-4.10.3+-rcfile_format]'; echo '4.10.3+=true'; echo
   i=0

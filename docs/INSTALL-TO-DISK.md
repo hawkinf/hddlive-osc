@@ -49,5 +49,25 @@ In *erase* mode `os-prober` is **off** by default (rescue bench machine); in *pa
    `sudo parted /dev/sdX mkpart persist ext4 <end-of-last-partition> 100%` and `sudo mkfs.ext4 -L casper-rw /dev/sdX3`.
 3. Boot the entry **"HDDLive - persistent (needs a partition labeled casper-rw)"**. Nothing is saved without that partition. Do not use persistence for a failing customer disk's session.
 
-## 6. How it was tested
+## 6. Updating an installed HDDLive — `hddlive-update`
+For a computer that already has an older HDDLive on its disk. Available from version 2.6.0 on; any older installed 24.04 version can be updated.
+
+1. Start the computer from the USB stick with the **new** version, in the same boot mode (UEFI or Legacy) that the installed system uses.
+2. Open the Desktop shortcut **Update the installed HDDLive**, or run `sudo hddlive-update`. It finds the installed system, shows the plan and asks you to type `UPDATE`.
+3. Restart without the stick. When everything is fine, free the space with `sudo hddlive-update --clean`.
+
+```bash
+sudo hddlive-update --plan       # only show what would be done
+sudo hddlive-update --restore    # from the USB stick: go back to the previous version
+sudo hddlive-update --clean      # delete the copy of the previous system
+```
+* **Kept:** `/home`, users and passwords, computer name, language, keyboard, time zone, saved networks, SSH, printers, `/etc/fstab`, `/root` and licenses you already activated.
+* **Replaced:** the system and its programs. Programs you installed yourself must be installed again; the list is in `/root/hddlive-update-packages.txt`.
+* **Space:** about 13 GB free on the HDDLive partition, because the old system is kept until you run `--clean`.
+* The new system is fully prepared next to the old one before anything is swapped. If a step fails, the update is undone. **Back up important files anyway.**
+* Not supported: `/boot`, `/usr`, `/var` or `/opt` on a separate partition (a separate `/home` is fine).
+
+![Update plan](images/13-updater.png)
+
+## 7. How it was tested
 QEMU/KVM (OVMF and SeaBIOS) with a "Windows-like" disk: an EFI partition with a fake `bootmgfw.efi` + an NTFS partition with a marker file, a free Linux partition and a data partition. Verified: the NTFS partition is **untouched** (hash of its start and the marker), Windows' EFI files are preserved, `grub.cfg` lists Windows, `fstab`/locale/keyboard/time zone/user are right, and the installed disk boots. Refusals checked: NTFS as target, smaller than 8 GB, no EFI partition, GPT without `bios_grub` in Legacy mode.

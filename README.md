@@ -1,12 +1,12 @@
 # HDDLive — a data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
 
-**Current version: 2.5.2** (2026-12-28) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.5.2/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
+**Current version: 2.5.2** (2026-12-28) · [Download the ISO (SourceForge)](https://sourceforge.net/projects/hawkinf/files/2.6.0/) · [What changed](CHANGELOG.md) · [Software list](docs/SOFTWARE-LIST.md)
 
 ![HDDLive desktop](docs/images/01-desktop.png)
 
 Build scripts and documentation for **HDDLive**, a bootable live system for data recovery and disk cloning. It is a modern, fully scripted rebuild of the old "HDDLive" ISO (Xubuntu 18.04 + HDDSuperClone): **Xubuntu 24.04.5**, **kernel 7.0**, **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone)** (with its virtual-disk driver built through DKMS) and a large kit of cloning, recovery, forensic, RAID/crypto and diagnostics tools — most of them in their **newest upstream versions**.
 
-> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
+> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
 
 ## What is this distribution?
 
@@ -28,8 +28,8 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 * **Everything in one place** — cloning, imaging, file/partition recovery, forensics, RAID/LVM/LUKS/BitLocker/ZFS, SMART/NVMe diagnostics, hex editors, network upload (rclone/sshfs), plus launchers for the proprietary suites you license yourself.
 * **OpenSuperClone with a working virtual-disk driver** (DKMS, built for the image kernel) and its 65 ATA/Seagate/WD scripts; the stable 2.5.0 package is kept as a fallback.
 * **Safe by default** — no auto-mount, no RAID/ZFS/multipath auto-assembly, no screensaver/suspend/auto-updates, boot entries that disable one or more ATA ports to keep Linux away from a bad drive, read-only recipes in the cheat sheets.
-* **Permanent install on demand** — a **graphical step-by-step installer** (Desktop shortcut "Install HDDLive to disk", or `sudo hddlive-installer`; text mode: `sudo hddlive-install`) that can erase a whole disk **or use just one partition and coexist with Windows** (GParted button, EFI partition reused, Windows listed in the GRUB menu); or keep it on the USB stick with persistence. See [docs/INSTALL-TO-DISK.md](docs/INSTALL-TO-DISK.md).
-* **Guided, discoverable desktop** — 11 numbered folders with 223 shortcuts that follow the recovery workflow, a launcher for every GUI and for the important terminal tools (it opens a terminal showing example commands), quick guides, and a self-test that checks about 110 things.
+* **Permanent install on demand** — a **graphical step-by-step installer** (Desktop shortcut "Install HDDLive to disk", or `sudo hddlive-installer`; text mode: `sudo hddlive-install`) that can erase a whole disk **or use just one partition and coexist with Windows** (GParted button, EFI partition reused, Windows listed in the GRUB menu); or keep it on the USB stick with persistence. An installed HDDLive is updated from a newer USB stick with `hddlive-update`, keeping users, files and settings. See [docs/INSTALL-TO-DISK.md](docs/INSTALL-TO-DISK.md).
+* **Guided, discoverable desktop** — 11 numbered folders with more than 200 shortcuts that follow the recovery workflow, a launcher for every GUI and for the important terminal tools (it opens a terminal showing example commands), quick guides, and a self-test that checks about 110 things.
 * **Hardware test bench** — an assistant with 24 tests (screen, video card, motherboard, CPU, RAM, keyboard, mouse, audio, battery, network, power supply, optical, USB) that explains each test and writes a report.
 * **Versioned** — the version is in the file name, the boot menu, the USB stick label and the `hddlive-version` command, which also shows what is new.
 * **Reproducible and auditable** — the entire image is built by readable bash scripts; no opaque binary blobs are stored in this repository.
@@ -65,7 +65,7 @@ Per-program documentation with how it works, how to use it and cautions: **[docs
 
 ## Complete software list
 
-One line per program. ★ = newest upstream version built/downloaded by the scripts (the distro version stays installed as a fallback), **$** = proprietary (downloaded from the vendor at build time, not in this repo). Versions are those of HDDLive 2.5.2. For *how it works / how to use it / cautions* see **[docs/PROGRAMS.md](docs/PROGRAMS.md)**. Exact versions found in the built image (214 entries, with source and description) are in **[docs/SOFTWARE-LIST.md](docs/SOFTWARE-LIST.md)**, and every one of the 2377 installed packages is in **[docs/ALL-PACKAGES.md](docs/ALL-PACKAGES.md)**.
+One line per program. ★ = newest upstream version built/downloaded by the scripts (the distro version stays installed as a fallback), **$** = proprietary (downloaded from the vendor at build time, not in this repo). Versions are those of HDDLive 2.6.0. For *how it works / how to use it / cautions* see **[docs/PROGRAMS.md](docs/PROGRAMS.md)**. Exact versions found in the built image (214 entries, with source and description) are in **[docs/SOFTWARE-LIST.md](docs/SOFTWARE-LIST.md)**, and every one of the 2377 installed packages is in **[docs/ALL-PACKAGES.md](docs/ALL-PACKAGES.md)**.
 
 <details open>
 <summary><b>1. Cloning and imaging of failing drives</b></summary>
@@ -188,7 +188,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 
 ## Quick start: use the ISO
 
-1. Download `hddlive-2.5.2-EN-amd64.iso` from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.5.2/) and check its SHA-256.
+1. Download `hddlive-2.6.0-EN-amd64.iso` from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/) and check its SHA-256.
 2. Write it to a USB stick of 8 GB or more: Rufus (choose **DD image**), balenaEtcher, Ventoy or `dd`. This **erases the stick**.
 3. Boot from it (BIOS or UEFI) and pick **Try HDDLive**. Find the failing disk with `lsblk`, **clone it first**, then work on the clone.
 
@@ -220,7 +220,7 @@ Details, pitfalls and the legal notes: **[docs/BUILD.md](docs/BUILD.md)**.
 * Built-in self-test: **112 OK, 0 failed**.
 * All 223 Desktop shortcuts were opened one by one: 223 opened, 0 failed.
 * The build scanned the image: no DMDE license.
-* Not tested in 2.5.2: a real hard drive with bad sectors, camera, disc burner, battery, Wi-Fi, sensors and a real video card (the test machine is virtual). Earlier builds were booted on real hardware in UEFI and Legacy modes.
+* Not tested in 2.6.0: a real hard drive with bad sectors, camera, disc burner, battery, Wi-Fi, sensors and a real video card (the test machine is virtual). Earlier builds were booted on real hardware in UEFI and Legacy modes.
 * This ISO was made by updating an existing image (step 17). The full build from an empty folder was not repeated for this version.
 * OpenSuperClone's *Virtual Disk* mode needs Secure Boot **off** (the DKMS module is unsigned).
 * Data recovery can destroy data. **Clone first, work on the copy.** Several bundled tools are destructive by design.
@@ -236,7 +236,7 @@ docs/PROGRAMS.md  what every program in the image does and how to use it
 docs/SOFTWARE-LIST.md  main programs with the exact versions in the image
 docs/ALL-PACKAGES.md   every installed package (dpkg) with version and description
 docs/STEP-BY-STEP.md  copy-and-paste build / test / USB walkthrough
-docs/INSTALL-TO-DISK.md  graphical installer / dual boot with Windows / text mode (hddlive-install) / persistence
+docs/INSTALL-TO-DISK.md  graphical installer / dual boot with Windows / text mode (hddlive-install) / persistence / update
 docs/BUILD.md     how the image is built, lessons learned, how to test
 ```
 

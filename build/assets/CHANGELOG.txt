@@ -8,8 +8,16 @@ Versions up to 2.4.0 were numbered afterwards, in the order they came out.
 New
  * Boot menu: entries that disable ATA1, ATA2, ATA3 or ATA4, and a submenu that marks several ports (ATA1 to ATA8)
    at once, to start the PC when a failing disk hangs the boot.
+ * hddlive-update and the "Update the installed HDDLive" shortcut: start from the new USB stick and update an HDDLive
+   that is already on a disk. It keeps users, passwords, /home, networks, language, SSH and activated licenses; the
+   old system is kept and you can go back (--restore). If something fails, the update is undone by itself.
+Changed
+ * Wallpaper: "by Aguinaldo Liesack Baptistini".
 Fixed
  * On a system set to another language the Desktop shortcuts could disappear.
+ * Install next to Windows (UEFI): an existing fallback boot file EFI/BOOT/BOOTX64.EFI was replaced.
+ * On the installed system SSH could not start because the server keys were missing.
+ * On the installed system the live media check showed as a failed service on every boot.
 
 ## 2.5.2 - 2026-12-28
 Changed

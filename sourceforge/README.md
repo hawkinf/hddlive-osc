@@ -1,4 +1,4 @@
-# HDDLive 2.5.2 — data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
+# HDDLive 2.6.0 — data-recovery live ISO (Xubuntu 24.04 + OpenSuperClone)
 
 **HDDLive** is a bootable rescue system for **data recovery, disk cloning and hardware diagnosis**. It starts from a USB stick, runs from RAM and does not touch the computer's disks unless you tell it to. It is Xubuntu 24.04.5 with kernel 7.0 and a ready-to-use toolbox for the whole job: **diagnose → clone first → recover files → analyze images → repair safely**.
 
@@ -8,9 +8,11 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 * Every program and version: [SOFTWARE-LIST](https://github.com/hawkinf/hddlive-osc/blob/main/docs/SOFTWARE-LIST.md)
 * Build scripts and documentation: https://github.com/hawkinf/hddlive-osc
 
-## Changed in 2.5.2
+## New in 2.6.0
 
-R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back in the ISO, and Claude (desktop and terminal), ChatGPT and Grok Build were added.
+* **Update an installed HDDLive:** start from the new USB stick and open **Update the installed HDDLive**. Users, passwords, files, networks, settings and activated licenses are kept, the old system stays available, and `--restore` goes back to it.
+* **Boot menu entries that disable ATA1, ATA2, ATA3 or ATA4**, and a submenu that marks several ports (ATA1 to ATA8) at once, for when a failing disk hangs the boot.
+* Installer fixes: an existing fallback boot file in the EFI partition is left alone, and SSH can be turned on in the installed system.
 
 ## New in 2.5.0
 
@@ -32,7 +34,7 @@ R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back i
 | **Repair safely** | GParted, TestDisk, Boot-Repair, read-only `fsck` recipes, `hddlive-vmboot` (boots a clone in a virtual machine without writing to it) |
 | **Test the hardware** | `hddlive-tests`, keyboard/mouse/USB/power supply testers, fwts, psensor, stress-ng, glmark2, vkmark, QpxTool |
 | **Network** | rclone, sshfs, SMB/NFS, Firefox, optional RDP remote desktop (off by default) |
-| **Install** | graphical installer that erases a whole disk **or uses one partition next to Windows**; or keep it on the USB stick with persistence |
+| **Install** | graphical installer that erases a whole disk **or uses one partition next to Windows**; or keep it on the USB stick with persistence; `hddlive-update` updates an installed system |
 
 **Safe by default:** nothing auto-mounts, RAID/ZFS/multipath are never assembled by themselves, no screensaver, suspend or automatic updates during a long clone, and a **disable ATA port** boot entry keeps Linux away from a bad drive.
 
@@ -42,6 +44,7 @@ R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back i
 2. Boot from it (BIOS or UEFI). Other menu entries: persistent, disable ATA1 to ATA4 or several ports, load into RAM, safe graphics, check disc, memory test.
 3. Find the failing disk with `lsblk` and **clone it first**, then work on the clone.
 4. To make it permanent, use the Desktop shortcut **Install HDDLive to disk**.
+5. To update an HDDLive that is already on a disk, start from the new stick and use **Update the installed HDDLive** (about 13 GB free needed). Back up important files first.
 
 **Requirements:** 64-bit PC, 4 GB of RAM (8 GB recommended). OpenSuperClone's *Virtual Disk* mode needs **Secure Boot off**.
 
@@ -54,14 +57,15 @@ R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, are back i
 
 ## Tested
 * Boots to the desktop in BIOS and UEFI (QEMU virtual machine), booting the ISO as a disc.
-* Built-in self-test: **114 OK, 0 failed**.
-* All 227 Desktop shortcuts were opened one by one: 227 opened, 0 failed.
-* The build scanned the image: no DMDE license.
+* Built-in self-test: **115 OK, 0 failed**.
+* All 228 Desktop shortcuts were opened one by one: 228 opened, 0 failed.
+* `hddlive-update`: installed 2.3.0 and 2.5.2 systems updated and started from the disk, with rollback, a separate `/home` and a disk shared with a simulated Windows partition.
+* Not tested: a real computer (all tests ran in a virtual machine).
 
 ## Third-party software and licenses
 
-Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. R-Studio, R-Linux, UFS Explorer, HDDSuperClone, Claude (desktop and terminal), ChatGPT and Grok Build. The DMDE Free Edition is for non-commercial use (license in `/opt/dmde/eula.txt`). The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
+Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. The Claude, ChatGPT and Grok Build assistants need your own account. The DMDE Free Edition is for non-commercial use (license in `/opt/dmde/eula.txt`). The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
 
 ## Checksum
-`hddlive-2.5.2-EN-amd64.iso` — 5,199,089,664 bytes
-SHA-256 `98c4b7ed6b547da2a0775bb30bb4cebca43a5f385d73e17de9d184ab63fea119`
+`hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes
+SHA-256 `f7d61de07de5cb694120500aea8159c321da03bfb2dd4fa68bfcf9c375ee7982`

@@ -254,6 +254,7 @@ chmod 644 $G/*.txt
 
 install -m 755 /root/assets/hddlive-install /usr/local/bin/hddlive-install
 install -m 755 /root/assets/hddlive-installer /usr/local/bin/hddlive-installer
+install -m 755 /root/assets/hddlive-update /usr/local/bin/hddlive-update; bash -n /usr/local/bin/hddlive-update
 python3 -c "import ast; ast.parse(open('/usr/local/bin/hddlive-installer').read())" && bash -n /usr/local/bin/hddlive-install && echo 'instalador (texto + grafico) OK'
 # ---- own hardware test tools (folder 10-Hardware-Tests): keyboard, mouse, USB and power supply stress ----
 for t in hddlive-kbtest hddlive-mousetest hddlive-usbtest hddlive-psu-stress hddlive-tests hddlive-get hddlive-vmboot; do install -m 755 /root/assets/$t /usr/local/bin/$t; done
@@ -313,6 +314,13 @@ MAKE HDDLIVE PERMANENT: INSTALL TO A DISK, OR KEEP IT ON THE USB STICK
         sudo parted /dev/sdX mkpart persist ext4 <end-of-last-partition> 100%
         sudo mkfs.ext4 -L casper-rw /dev/sdX3
    c. Boot the entry "HDDLive - persistent (needs a partition labeled casper-rw)". Nothing is saved without that partition.
+5) UPDATE AN HDDLIVE THAT IS ALREADY ON A DISK (keeps users, files, networks and licenses)
+   Start the PC from the USB stick of the NEW version and open the "Update the installed HDDLive" shortcut, or:  sudo hddlive-update
+   Look first:  sudo hddlive-update --plan      only shows what would be done
+   It needs about 13 GB free on the HDDLive partition. The old system is kept in /.hddlive-old-DATE:
+     sudo hddlive-update --restore    (from the USB stick) goes back to the previous version
+     sudo hddlive-update --clean      deletes the old copy and frees the space (after you checked that everything is fine)
+   Programs you installed yourself must be installed again: the list is in /root/hddlive-update-packages.txt
 EOF
 
 cat > /usr/local/bin/hddlive-screentest <<'HDDLIVE_SCREEN_EOF'
@@ -658,6 +666,7 @@ chk "Double Commander 1.2.13" "test -x /opt/doublecmd/doublecmd && grep -q 1.2.1
 chk "OpenSuperClone 2.6.0 final" "dpkg-query -W -f='\${Version}' opensuperclone | grep -q '^2.6.0-'"
 chk "xrdp installed and OFF by default" "command -v xrdp && test -x /usr/local/bin/hddlive-rdp && ! systemctl is-enabled xrdp 2>/dev/null | grep -q enabled"
 chk "graphical installer (hddlive-installer --check)" "hddlive-installer --check"
+chk "updater of the installed HDDLive (hddlive-update)" "hddlive-update --help | grep -q -- --restore"
 chk "os-prober and GParted (coexistence with Windows)" "command -v os-prober && command -v gparted"
 chk "peripheral test tools" "command -v evtest edid-decode v4l2-ctl s-tui >/dev/null"
 chk "diagnostics: ddcutil/psensor/flashrom/qpxtool/usbview/uhubctl/ipmitool" "command -v ddcutil && command -v psensor && command -v flashrom && command -v qpxtool && command -v usbview && command -v uhubctl && command -v ipmitool"

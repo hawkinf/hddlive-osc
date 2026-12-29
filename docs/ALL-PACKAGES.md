@@ -1,6 +1,6 @@
 # All installed packages (dpkg)
 
-2377 packages in the HDDLive 2.5.2 image (Xubuntu 24.04.5, kernel 7.0.0-56-generic), listed from `dpkg-query`. Programs built from source or downloaded from vendors (for example ddrescue 1.30, smartmontools 7.5, DMDE, R-Studio) live in `/usr/local` and `/opt` and are listed with their versions in [SOFTWARE-LIST.md](SOFTWARE-LIST.md).
+2377 packages in the HDDLive 2.6.0 image (Xubuntu 24.04.5, kernel 7.0.0-56-generic), listed from `dpkg-query`. Programs built from source or downloaded from vendors (for example ddrescue 1.30, smartmontools 7.5, DMDE, R-Studio) live in `/usr/local` and `/opt` and are listed with their versions in [SOFTWARE-LIST.md](SOFTWARE-LIST.md).
 
 | Package | Version | Description |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 HDDLive is a bootable live ISO for data-recovery work, based on Xubuntu 24.04 and built around OpenSuperClone and a curated set of cloning, recovery, forensic and diagnostic tools. This document is for people who **use** the image on the bench and for anyone (human or AI) who needs to **maintain or continue the project**. For every program it explains: **what it is, what it is for, how it works internally, how to use it, version/origin and cautions**.
 
-> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.5.2, December 2026).
+> **Note:** Everything here describes the image produced by the scripts in [`../build`](../build); versions are those used when the image was built (HDDLive 2.6.0, December 2026).
 
 Origin legend: **apt** = Ubuntu 24.04 package · **★ upstream** = newer version compiled/downloaded from the author's site (installed in `/usr/local` or `/opt`, wins in `PATH`; the apt one stays as a fallback) · **bin** = official vendor binary · **$** = commercial (the user's own license/activation).
 
@@ -288,7 +288,10 @@ A **two-pane** file manager (Total Commander style): copy/move large volumes bet
 ### 8.1 `hddlive-install` — make the live system permanent
 The Desktop shortcut "Install HDDLive to disk" opens the graphical wizard (`hddlive-installer`); `sudo hddlive-install` is the text version. Both can **erase a whole disk** or use **one partition next to Windows**, and refuse the live media and mounted disks. Details, persistence on the USB stick and the manual procedure: [INSTALL-TO-DISK.md](INSTALL-TO-DISK.md).
 
-### 8.2 New in 2.5.0
+### 8.2 `hddlive-update` — update an installed HDDLive (new in 2.6.0)
+Run it from the USB stick with the new version (Desktop shortcut "Update the installed HDDLive"). It replaces the system and the programs and keeps users, files, networks, settings and activated licenses; `--restore` goes back to the previous version. Details: [INSTALL-TO-DISK.md](INSTALL-TO-DISK.md).
+
+### 8.3 New in 2.5.0
 * **`hddlive-version`** — version, build date, main program versions (`--programs`) and what is new (`--changelog`). Desktop shortcut "Version and what's new".
 * **`hddlive-tests`** — hardware test assistant: pick the tests from a list; for each one it explains how to test, what to expect and the signs of a defect, runs it, asks for the result and writes a report. Folder `10-Hardware-Tests`, with 12 subfolders (screen, video card, motherboard, CPU, RAM, input, audio, battery, network, power supply, optical, USB).
 * **`hddlive-kbtest`, `hddlive-mousetest`, `hddlive-usbtest`, `hddlive-psu-stress`** — on-screen keyboard and mouse tests, USB port/stick test (read-only by default), power supply stress test with a sensor log.
