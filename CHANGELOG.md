@@ -8,6 +8,8 @@ Numbering: `MAJOR.MINOR.PATCH`. MAJOR = new system base, MINOR = new programs or
 
 ISO: `hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes, SHA-256 `f7d61de07de5cb694120500aea8159c321da03bfb2dd4fa68bfcf9c375ee7982`. [Download](https://sourceforge.net/projects/hawkinf/files/2.6.0/).
 
+Brazilian Portuguese ISO: `hddlive-2.6.0-PT-BR-amd64.iso` — 5,209,327,616 bytes, SHA-256 `8726bfc57a9043056467ee2a867e0e28010f2c419542cf38cd5881570ce3fbde`. Same programs and versions; no paid license is included.
+
 * **Boot menu:** entries that disable ATA1, ATA2, ATA3 or ATA4, and a submenu that marks several ports (ATA1 to ATA8) at once. They replace the "disable ataX" entry, which had to be edited by hand.
 * **`hddlive-update`** and the "Update the installed HDDLive" shortcut: start from the new USB stick and update an HDDLive that is already on a disk. It keeps users, passwords, `/home`, networks, language, SSH and activated licenses. The old system is kept, so you can go back with `--restore`; if something fails, the update is undone by itself. See [docs/INSTALL-TO-DISK.md](docs/INSTALL-TO-DISK.md).
 * **Wallpaper:** "by Aguinaldo Liesack Baptistini".
@@ -15,7 +17,7 @@ ISO: `hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes, SHA-256 `f7d61de07de5
 * Programs and versions are those of 2.5.2.
 
 ### Tests (QEMU virtual machine)
-* Boot to the desktop in BIOS and UEFI. Self-test: **115 OK, 0 failed**. All 228 Desktop shortcuts opened, 0 failed.
+* Boot to the desktop in BIOS and UEFI. Self-test: **115 OK, 0 failed**. All 228 Desktop shortcuts opened, 0 failed. The Brazilian Portuguese ISO: **112 OK, 0 failed**, all 228 shortcuts ran, BIOS and UEFI.
 * Boot submenu with ATA1 and ATA3 marked: the disks on those ports did not appear; the disc on ATA2 did.
 * `hddlive-update`: 2.3.0 → 2.5.2 → 2.6.0 in UEFI; rollback, clean-up, a simulated GRUB failure (undone by itself), a separate `/home`, and a disk shared with a simulated Windows partition (identical before and after).
 

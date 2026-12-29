@@ -6,7 +6,7 @@
 
 Build scripts and documentation for **HDDLive**, a bootable live system for data recovery and disk cloning. It is a modern, fully scripted rebuild of the old "HDDLive" ISO (Xubuntu 18.04 + HDDSuperClone): **Xubuntu 24.04.5**, **kernel 7.0**, **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone)** (with its virtual-disk driver built through DKMS) and a large kit of cloning, recovery, forensic, RAID/crypto and diagnostics tools — most of them in their **newest upstream versions**.
 
-> **This repository contains only scripts and documentation.** The ready-made English ISO is on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
+> **This repository contains only scripts and documentation.** The ready-made ISOs, in English and in Brazilian Portuguese, are on [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/). R-Studio, R-Linux, UFS Explorer and the original HDDSuperClone 2.3.3, Claude (desktop and terminal), ChatGPT and Grok Build are in the ISO. No paid license of any commercial program is included in either place: DMDE runs as the Free Edition, and R-Studio and UFS Explorer run as demo/trial until you enter your own license. See [Legal notes](#legal-notes).
 
 ## What is this distribution?
 
@@ -43,7 +43,7 @@ The central piece is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSup
 * **A very new kernel (7.0) and many freshly compiled tools** can carry regressions that long-term-supported versions do not; the distro versions of most tools remain installed so you can compare.
 * **Software cannot fix hardware** — clicking or non-spinning drives, failed heads or damaged platters need a clean-room lab; powering them up repeatedly makes things worse. Dedicated hardware imagers are still the right tool for severely damaged drives.
 * **Several tools are destructive by design** (partition editors, wipe tools, ATA security/ROM scripts, `mkfs`, `dd`). Always identify the disk with `lsblk` and work on a clone.
-* **Scope** — amd64 only, English-only edition, no official support; Autopsy is an optional build step and is not in the ISO; the legacy HDDSuperClone 2.3.3 modules are optional and need the original HDDLive ISO as an input.
+* **Scope** — amd64 only, in English and Brazilian Portuguese (the scripts here build the English one), no official support; Autopsy is an optional build step and is not in the ISO; the legacy HDDSuperClone 2.3.3 modules are optional and need the original HDDLive ISO as an input.
 
 ## What the image gives you
 
@@ -188,7 +188,7 @@ One line per program. ★ = newest upstream version built/downloaded by the scri
 
 ## Quick start: use the ISO
 
-1. Download `hddlive-2.6.0-EN-amd64.iso` from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/) and check its SHA-256.
+1. Download `hddlive-2.6.0-EN-amd64.iso` (or `hddlive-2.6.0-PT-BR-amd64.iso` for Brazilian Portuguese) from [SourceForge](https://sourceforge.net/projects/hawkinf/files/2.6.0/) and check its SHA-256.
 2. Write it to a USB stick of 8 GB or more: Rufus (choose **DD image**), balenaEtcher, Ventoy or `dd`. This **erases the stick**.
 3. Boot from it (BIOS or UEFI) and pick **Try HDDLive**. Find the failing disk with `lsblk`, **clone it first**, then work on the clone.
 

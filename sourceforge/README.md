@@ -4,6 +4,7 @@
 
 The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSuperClone) 2.6.0** (GPLv2 fork of HDDSuperClone), a cloner made for drives with bad sectors, together with GNU ddrescue, TestDisk/PhotoRec, the Sleuth Kit, SMART/NVMe tools and the usual file-system, RAID, LVM, LUKS, BitLocker and ZFS tools.
 
+* **Two ISOs with the same programs:** `hddlive-2.6.0-EN-amd64.iso` (English) and `hddlive-2.6.0-PT-BR-amd64.iso` (Brazilian Portuguese / *português do Brasil*)
 * What changed: [CHANGELOG](https://github.com/hawkinf/hddlive-osc/blob/main/CHANGELOG.md)
 * Every program and version: [SOFTWARE-LIST](https://github.com/hawkinf/hddlive-osc/blob/main/docs/SOFTWARE-LIST.md)
 * Build scripts and documentation: https://github.com/hawkinf/hddlive-osc
@@ -53,13 +54,14 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 * Nothing is kept after shutdown unless you install it or use persistence. Save images and logs to another disk.
 * Software cannot fix hardware: drives that click or do not spin need a clean-room lab.
 * Several tools erase data by design (partition editors, wipe tools, ATA scripts, `mkfs`, `dd`). Check the disk twice and work on a clone.
-* amd64 only, English only, no official support.
+* amd64 only, no official support.
 
 ## Tested
 * Boots to the desktop in BIOS and UEFI (QEMU virtual machine), booting the ISO as a disc.
 * Built-in self-test: **115 OK, 0 failed**.
 * All 228 Desktop shortcuts were opened one by one: 228 opened, 0 failed.
 * `hddlive-update`: installed 2.3.0 and 2.5.2 systems updated and started from the disk, with rollback, a separate `/home` and a disk shared with a simulated Windows partition.
+* Brazilian Portuguese ISO: BIOS and UEFI, self-test **112 OK, 0 failed**, all 228 shortcuts ran.
 * Not tested: a real computer (all tests ran in a virtual machine).
 
 ## Third-party software and licenses
@@ -67,5 +69,8 @@ The central tool is **[OpenSuperClone](https://github.com/ISpillMyDrink/OpenSupe
 Most of the image is free software. It also contains third-party programs in their free or trial editions, **with no license included**: **DMDE** (Free Edition), **R-Studio** and **R-Linux** (R-Tools Technology), **UFS Explorer Professional Recovery** (SysDev Laboratories), **Hard Disk Sentinel** Linux console edition, and the legacy **HDDSuperClone 2.3.3**. The Claude, ChatGPT and Grok Build assistants need your own account. The DMDE Free Edition is for non-commercial use (license in `/opt/dmde/eula.txt`). The full versions need a license from their vendors. Names and logos belong to their owners; this project is not affiliated with them.
 
 ## Checksum
-`hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes
+`hddlive-2.6.0-PT-BR-amd64.iso` — 5,209,327,616 bytes  
+SHA-256 `8726bfc57a9043056467ee2a867e0e28010f2c419542cf38cd5881570ce3fbde`
+
+`hddlive-2.6.0-EN-amd64.iso` — 5,199,108,096 bytes  
 SHA-256 `f7d61de07de5cb694120500aea8159c321da03bfb2dd4fa68bfcf9c375ee7982`
